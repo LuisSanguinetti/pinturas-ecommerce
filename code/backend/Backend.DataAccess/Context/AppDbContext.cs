@@ -33,10 +33,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         // Guards against overselling under concurrent orders (CLAUDE.md obligation #5)
         // using Postgres's built-in xmin system column as the concurrency token.
-        modelBuilder.Entity<Inventory>()
-            .Property<uint>("xmin")
-            .HasColumnName("xmin")
-            .IsRowVersion();
+        // Guarded to Postgres so the in-memory provider used by unit tests isn't
+        // asked to map the Postgres-specific xmin system column.
+        if (Database.IsNpgsql())
+        {
+            modelBuilder.Entity<Inventory>()
+                .Property<uint>("xmin")
+                .HasColumnName("xmin")
+                .IsRowVersion();
+        }
 
         modelBuilder.Entity<Category>()
             .HasOne(c => c.ParentCategory)

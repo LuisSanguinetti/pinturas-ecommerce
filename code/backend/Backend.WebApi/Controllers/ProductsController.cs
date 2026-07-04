@@ -11,8 +11,16 @@ namespace Backend.WebApi.Controllers;
 public class ProductsController(IProductService productService) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<ProductResponse>>> List([FromQuery] Guid? categoryId, [FromQuery] Guid? brandId)
-        => Ok((await productService.ListAsync(categoryId, brandId)).Select(ToResponse));
+    public async Task<ActionResult<PagedResponse<ProductResponse>>> List(
+        [FromQuery] Guid? categoryId,
+        [FromQuery] Guid? brandId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
+    {
+        var result = await productService.ListAsync(categoryId, brandId, page, pageSize);
+        return Ok(new PagedResponse<ProductResponse>(
+            result.Items.Select(ToResponse).ToList(), result.Page, result.PageSize, result.Total));
+    }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ProductResponse>> GetById(Guid id)
@@ -24,7 +32,7 @@ public class ProductsController(IProductService productService) : ControllerBase
     {
         var product = await productService.CreateAsync(
             request.Code, request.Name, request.Description, request.CategoryId, request.BrandId,
-            request.BasePrice, request.IvaRate, request.ImesiRate);
+            request.BasePrice, request.IvaRate, request.ImesiRate, request.ImageUrl);
         return CreatedAtAction(nameof(GetById), new { id = product.Id }, ToResponse(product));
     }
 
@@ -33,7 +41,7 @@ public class ProductsController(IProductService productService) : ControllerBase
     public async Task<ActionResult<ProductResponse>> Update(Guid id, ProductRequest request)
         => Ok(ToResponse(await productService.UpdateAsync(
             id, request.Name, request.Description, request.CategoryId, request.BrandId,
-            request.BasePrice, request.IvaRate, request.ImesiRate)));
+            request.BasePrice, request.IvaRate, request.ImesiRate, request.ImageUrl)));
 
     [HttpDelete("{id:guid}")]
     [ServiceFilter(typeof(AdminAuthFilter))]
@@ -80,7 +88,7 @@ public class ProductsController(IProductService productService) : ControllerBase
 
     private static ProductResponse ToResponse(Product product) => new(
         product.Id, product.Code, product.Name, product.Description,
-        product.CategoryId, product.BrandId, product.BasePrice, product.IvaRate, product.ImesiRate);
+        product.CategoryId, product.BrandId, product.BasePrice, product.IvaRate, product.ImesiRate, product.ImageUrl);
 
     private static VariantResponse ToResponse(Variant variant) => new(
         variant.Id, variant.ProductId, variant.Sku, variant.Color, variant.SizeLiters, variant.PriceOverride);

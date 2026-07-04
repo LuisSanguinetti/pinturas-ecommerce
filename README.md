@@ -23,3 +23,20 @@ Mercado Pago / dLocal (payments), hosted on Render (São Paulo region).
 
 See `design/` for the domain model, order state machine, and architecture
 decision records.
+
+## ⚠️ Hosting — spending limits (do this at subscribe time)
+
+❗ **Set hard spending / cost limits on the hosting account so runaway usage can
+never rack up an extreme bill.** This must be configured when subscribing to the
+host (Render), since the accounts are in the **client's name and billed to the
+client**. Concretely:
+
+- Cap or disable **service auto-scaling** so instances can't multiply under load.
+- Set a **billing/spend limit or budget alert** at the account level.
+- Watch the usage-based cost drivers: **bandwidth/egress**, **managed Postgres**
+  size/backups, and object-storage (R2/S3) egress.
+- Prefer fixed-price instance plans over usage-metered ones where possible, and
+  keep non-prod environments on the smallest/free tiers.
+
+The goal: an accidental traffic spike, bug, or abuse must **degrade** the site,
+not silently generate a huge invoice.

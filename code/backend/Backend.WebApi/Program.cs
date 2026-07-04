@@ -1,17 +1,30 @@
 using Backend.BusinessLogic.Auth;
 using Backend.BusinessLogic.Carts;
 using Backend.BusinessLogic.Catalog;
+using Backend.BusinessLogic.Importing;
 using Backend.BusinessLogic.Invoicing;
 using Backend.BusinessLogic.Orders;
 using Backend.BusinessLogic.Payments;
 using Backend.BusinessLogic.Promotions;
 using Backend.BusinessLogic.Sessions;
+using Backend.BusinessLogic.Storage;
 using Backend.DataAccess.Context;
 using Backend.DataAccess.Repositories;
+using Backend.WebApi.Background;
 using Backend.WebApi.Filters;
+using Backend.WebApi.Startup;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+const string CorsPolicy = "StorefrontAndAdmin";
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(CorsPolicy, policy =>
+        policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod());
+});
 
 builder.Services.AddControllers(options =>
 {
@@ -36,8 +49,13 @@ builder.Services.AddScoped<IPaymentGatewayService, PendingPaymentGatewayService>
 builder.Services.AddScoped<IInvoiceService, ManualInvoiceService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IPromotionService, PromotionService>();
+builder.Services.AddScoped<IImageStorageService, NotConfiguredImageStorageService>();
+builder.Services.AddScoped<IProductImportParser, CsvProductImportParser>();
+builder.Services.AddScoped<IProductImporter, ProductImporter>();
 builder.Services.AddScoped<SessionAuthFilter>();
 builder.Services.AddScoped<AdminAuthFilter>();
+
+builder.Services.AddHostedService<SessionCleanupService>();
 
 var app = builder.Build();
 
@@ -48,7 +66,10 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseCors(CorsPolicy);
 app.MapControllers();
+
+await DbInitializer.InitializeAsync(app);
 
 app.Run();
 

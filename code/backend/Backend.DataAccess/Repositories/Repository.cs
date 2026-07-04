@@ -15,6 +15,28 @@ public class Repository<T>(AppDbContext context) : IRepository<T> where T : clas
     public async Task<IReadOnlyList<T>> FindAsync(Expression<Func<T, bool>> predicate)
         => await _dbSet.Where(predicate).ToListAsync();
 
+    public async Task<(IReadOnlyList<T> Items, int Total)> GetPagedAsync<TKey>(
+        Expression<Func<T, bool>>? predicate,
+        Expression<Func<T, TKey>> orderBy,
+        int page,
+        int pageSize)
+    {
+        IQueryable<T> query = _dbSet;
+        if (predicate is not null)
+        {
+            query = query.Where(predicate);
+        }
+
+        var total = await query.CountAsync();
+        var items = await query
+            .OrderBy(orderBy)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, total);
+    }
+
     public async Task AddAsync(T entity) => await _dbSet.AddAsync(entity);
 
     public void Update(T entity) => _dbSet.Update(entity);

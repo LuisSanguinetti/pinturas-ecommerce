@@ -1,3 +1,4 @@
+using Backend.BusinessLogic.Common;
 using Backend.DataAccess.Repositories;
 using Backend.Domain.Entities;
 
@@ -8,22 +9,27 @@ public class ProductService(
     IRepository<Variant> variants,
     IRepository<Inventory> inventories) : IProductService
 {
-    public Task<IReadOnlyList<Product>> ListAsync(Guid? categoryId, Guid? brandId)
-    {
-        if (categoryId is null && brandId is null)
-        {
-            return products.GetAllAsync();
-        }
+    private const int MaxPageSize = 100;
 
-        return products.FindAsync(p =>
-            (categoryId == null || p.CategoryId == categoryId) &&
-            (brandId == null || p.BrandId == brandId));
+    public async Task<PagedResult<Product>> ListAsync(Guid? categoryId, Guid? brandId, int page, int pageSize)
+    {
+        page = page < 1 ? 1 : page;
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+
+        var (items, total) = await products.GetPagedAsync(
+            p => (categoryId == null || p.CategoryId == categoryId) &&
+                 (brandId == null || p.BrandId == brandId),
+            p => p.Code,
+            page,
+            pageSize);
+
+        return new PagedResult<Product>(items, page, pageSize, total);
     }
 
     public async Task<Product> GetByIdAsync(Guid id)
         => await products.GetByIdAsync(id) ?? throw new KeyNotFoundException($"Product '{id}' not found.");
 
-    public async Task<Product> CreateAsync(string code, string name, string? description, Guid categoryId, Guid brandId, decimal basePrice, decimal ivaRate, decimal imesiRate)
+    public async Task<Product> CreateAsync(string code, string name, string? description, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl)
     {
         var existing = await products.FindAsync(p => p.Code == code);
         if (existing.Count > 0)
@@ -42,6 +48,7 @@ public class ProductService(
             BasePrice = basePrice,
             IvaRate = ivaRate,
             ImesiRate = imesiRate,
+            ImageUrl = imageUrl,
         };
 
         await products.AddAsync(product);
@@ -49,7 +56,7 @@ public class ProductService(
         return product;
     }
 
-    public async Task<Product> UpdateAsync(Guid id, string name, string? description, Guid categoryId, Guid brandId, decimal basePrice, decimal ivaRate, decimal imesiRate)
+    public async Task<Product> UpdateAsync(Guid id, string name, string? description, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl)
     {
         var product = await GetByIdAsync(id);
         product.Name = name;
@@ -59,6 +66,7 @@ public class ProductService(
         product.BasePrice = basePrice;
         product.IvaRate = ivaRate;
         product.ImesiRate = imesiRate;
+        product.ImageUrl = imageUrl;
 
         products.Update(product);
         await products.SaveChangesAsync();

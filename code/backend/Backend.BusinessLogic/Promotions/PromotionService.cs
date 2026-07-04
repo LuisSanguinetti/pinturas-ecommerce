@@ -14,6 +14,31 @@ public class PromotionService(IRepository<Promotion> promotions) : IPromotionSer
 
     public Task<IReadOnlyList<Promotion>> ListAllAsync() => promotions.GetAllAsync();
 
+    public async Task<decimal> CalculateBestDiscountAsync(decimal subtotal)
+    {
+        if (subtotal <= 0)
+        {
+            return 0m;
+        }
+
+        var active = await ListActiveAsync();
+        if (active.Count == 0)
+        {
+            return 0m;
+        }
+
+        // DiscountType.Percentage: Value is a whole-number percent (e.g. 15 => 15%).
+        // DiscountType.Fixed:      Value is an absolute currency amount.
+        var best = active
+            .Select(p => p.DiscountType == DiscountType.Percentage
+                ? subtotal * (p.Value / 100m)
+                : p.Value)
+            .DefaultIfEmpty(0m)
+            .Max();
+
+        return Math.Clamp(best, 0m, subtotal);
+    }
+
     public async Task<Promotion> GetByIdAsync(Guid id)
         => await promotions.GetByIdAsync(id) ?? throw new KeyNotFoundException($"Promotion '{id}' not found.");
 

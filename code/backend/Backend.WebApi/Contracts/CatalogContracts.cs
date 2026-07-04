@@ -17,22 +17,24 @@ public record ProductRequest(
     [property: Required] string Code,
     [property: Required] string Name,
     string? Description,
-    Guid CategoryId,
-    Guid BrandId,
+    Guid? CategoryId,
+    Guid? BrandId,
     [property: Range(0, double.MaxValue)] decimal BasePrice,
     [property: Range(0, 1)] decimal IvaRate,
-    [property: Range(0, 1)] decimal ImesiRate);
+    [property: Range(0, 1)] decimal ImesiRate,
+    string? ImageUrl);
 
 public record ProductResponse(
     Guid Id,
     string Code,
     string Name,
     string? Description,
-    Guid CategoryId,
-    Guid BrandId,
+    Guid? CategoryId,
+    Guid? BrandId,
     decimal BasePrice,
     decimal IvaRate,
-    decimal ImesiRate);
+    decimal ImesiRate,
+    string? ImageUrl);
 
 public record VariantRequest(
     [property: Required] string Sku,
@@ -52,3 +54,5 @@ public record VariantResponse(
 public record SetStockRequest([property: Range(0, int.MaxValue)] int QuantityOnHand);
 
 public record InventoryResponse(Guid VariantId, int QuantityOnHand, int QuantityReserved);
+
+public record PagedResponse<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total);

@@ -6,7 +6,8 @@ namespace Backend.BusinessLogic.Carts;
 public class CartService(
     IRepository<Cart> carts,
     IRepository<CartItem> cartItems,
-    IRepository<Variant> variants) : ICartService
+    IRepository<Variant> variants,
+    IRepository<Inventory> inventories) : ICartService
 {
     public async Task<CartView> GetOrCreateCartAsync(Guid? customerId, Guid? cartToken)
     {
@@ -47,9 +48,12 @@ public class CartService(
         _ = await variants.GetByIdAsync(variantId) ?? throw new KeyNotFoundException($"Variant '{variantId}' not found.");
 
         var existingItem = (await cartItems.FindAsync(ci => ci.CartId == cartId && ci.VariantId == variantId)).FirstOrDefault();
+        var resultingQuantity = (existingItem?.Quantity ?? 0) + quantity;
+        await EnsureStockAvailableAsync(variantId, resultingQuantity);
+
         if (existingItem is not null)
         {
-            existingItem.Quantity += quantity;
+            existingItem.Quantity = resultingQuantity;
             cartItems.Update(existingItem);
         }
         else
@@ -76,6 +80,7 @@ public class CartService(
 
         var cart = await carts.GetByIdAsync(cartId) ?? throw new KeyNotFoundException($"Cart '{cartId}' not found.");
         var item = await GetOwnedItemAsync(cartId, itemId);
+        await EnsureStockAvailableAsync(item.VariantId, quantity);
 
         item.Quantity = quantity;
         cartItems.Update(item);
@@ -91,6 +96,24 @@ public class CartService(
         cartItems.Remove(item);
         await cartItems.SaveChangesAsync();
         return await LoadViewAsync(cart);
+    }
+
+    // Soft availability check at cart time. The authoritative reservation (with the
+    // xmin concurrency guard) still happens at checkout in OrderService — this just
+    // gives shoppers early feedback instead of failing only at the end.
+    private async Task EnsureStockAvailableAsync(Guid variantId, int requestedQuantity)
+    {
+        var inventory = (await inventories.FindAsync(i => i.VariantId == variantId)).FirstOrDefault();
+        if (inventory is null)
+        {
+            return;
+        }
+
+        var available = inventory.QuantityOnHand - inventory.QuantityReserved;
+        if (requestedQuantity > available)
+        {
+            throw new InvalidOperationException($"Only {available} unit(s) available for variant '{variantId}'.");
+        }
     }
 
     private async Task<CartItem> GetOwnedItemAsync(Guid cartId, Guid itemId)

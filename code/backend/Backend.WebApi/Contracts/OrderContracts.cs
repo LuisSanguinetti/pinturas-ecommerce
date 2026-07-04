@@ -10,4 +10,12 @@ public record UpdateOrderStatusRequest(OrderStatus Status);
 
 public record OrderItemResponse(Guid Id, Guid VariantId, int Quantity, decimal UnitPriceAtPurchase);
 
-public record OrderResponse(Guid Id, Guid CustomerId, OrderStatus Status, decimal Total, DateTime PlacedAt);
+public record OrderResponse(
+    Guid Id,
+    Guid CustomerId,
+    OrderStatus Status,
+    decimal Subtotal,
+    decimal Discount,
+    decimal TaxTotal,
+    decimal Total,
+    DateTime PlacedAt);
