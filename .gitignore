@@ -145,3 +145,9 @@ vite.config.ts.timestamp-*
 # Claude Code (never commit local Claude config/context)
 CLAUDE.md
 .claude/
+
+# .NET
+bin/
+obj/
+*.user
+.vs/

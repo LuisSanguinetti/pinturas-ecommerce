@@ -11,7 +11,7 @@ on:
 
 jobs:
   build:
-    name: Build
+    name: Build and Test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +22,10 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Restore
-        run: dotnet restore code/backend/Backend/Backend.csproj
+        run: dotnet restore code/backend/Backend.sln
 
       - name: Build
-        run: dotnet build code/backend/Backend/Backend.csproj --no-restore --configuration Release
+        run: dotnet build code/backend/Backend.sln --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test code/backend/Backend.sln --no-build --configuration Release
