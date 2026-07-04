@@ -9,7 +9,7 @@ public class Inventory
 
     // Concurrency token is Postgres's built-in `xmin` system column, configured
     // via UseXminAsConcurrencyToken() in AppDbContext — no explicit property needed.
-    // This guards against overselling under concurrent orders (CLAUDE.md obligation #5).
+    // This guards against overselling under concurrent orders.
 
     public Variant Variant { get; set; } = null!;
 }

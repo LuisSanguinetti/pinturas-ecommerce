@@ -47,8 +47,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .Property(c => c.Role)
             .HasConversion<int>();
 
-        // Guards against overselling under concurrent orders (CLAUDE.md obligation #5)
-        // using Postgres's built-in xmin system column as the concurrency token.
+        // Guards against overselling under concurrent orders using Postgres's
+        // built-in xmin system column as the concurrency token.
         // Guarded to Postgres so the in-memory provider used by unit tests isn't
         // asked to map the Postgres-specific xmin system column.
         if (Database.IsNpgsql())

@@ -5,7 +5,7 @@ public class Product
     public Guid Id { get; set; }
 
     // Join key to the MVD Factura item — set/updated only by the product importer.
-    // See design/domain-model.md and CLAUDE.md "Product importer".
+    // See design/domain-model.md and the product importer notes in code/backend/README.md.
     public required string Code { get; set; }
 
     public required string Name { get; set; }

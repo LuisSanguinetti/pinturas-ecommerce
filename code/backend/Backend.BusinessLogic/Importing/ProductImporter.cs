@@ -6,7 +6,7 @@ namespace Backend.BusinessLogic.Importing;
 // Orchestrates a re-runnable, idempotent seed/reconcile import. Only touches
 // invoicing-grade fields (name, price, IVA/IMESI); never overwrites admin-authored
 // e-commerce data (category, brand, variants, description, image, stock). Matches on
-// product Code. See CLAUDE.md "Product importer" and code/backend/README.md.
+// product Code. See the product importer notes in code/backend/README.md.
 public class ProductImporter(
     IEnumerable<IProductImportParser> parsers,
     IRepository<Product> products) : IProductImporter

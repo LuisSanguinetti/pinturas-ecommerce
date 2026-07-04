@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Identity;
 namespace Backend.BusinessLogic.Auth;
 
 // Wraps ASP.NET Core Identity's PasswordHasher (PBKDF2) so no auth crypto is
-// hand-rolled anywhere else in the codebase — CLAUDE.md obligation #3.
+// hand-rolled anywhere else in the codebase. Always use a vetted hasher.
 public class PasswordHasherService : IPasswordHasherService
 {
     private readonly PasswordHasher<Customer> _hasher = new();
