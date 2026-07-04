@@ -1,5 +1,6 @@
 using Backend.BusinessLogic.Invoicing;
 using Backend.BusinessLogic.Payments;
+using Backend.BusinessLogic.Promotions;
 using Backend.DataAccess.Repositories;
 using Backend.Domain.Entities;
 using Backend.Domain.Enums;
@@ -17,10 +18,14 @@ public class OrderService(
     IRepository<Product> products,
     IRepository<Inventory> inventories,
     IRepository<Payment> payments,
+    IPromotionService promotionService,
     IPaymentGatewayService paymentGateway,
     IInvoiceService invoiceService) : IOrderService
 {
     private const int MaxConcurrencyRetries = 5;
+
+    // Net-price working set built during checkout, before tax/discount are applied.
+    private sealed record PricedLine(Guid VariantId, int Quantity, decimal UnitPrice, decimal IvaRate, decimal ImesiRate);
 
     public async Task<Order> CheckoutAsync(Guid customerId, Guid cartId)
     {
@@ -44,8 +49,7 @@ public class OrderService(
             PlacedAt = DateTime.UtcNow,
         };
 
-        decimal total = 0;
-        var newOrderItems = new List<OrderItem>();
+        var lines = new List<PricedLine>();
 
         foreach (var item in items)
         {
@@ -57,24 +61,43 @@ public class OrderService(
             var product = await products.GetByIdAsync(variant.ProductId)
                 ?? throw new KeyNotFoundException($"Product '{variant.ProductId}' not found.");
             var unitPrice = variant.PriceOverride ?? product.BasePrice;
-            total += unitPrice * item.Quantity;
 
-            newOrderItems.Add(new OrderItem
+            lines.Add(new PricedLine(item.VariantId, item.Quantity, unitPrice, product.IvaRate, product.ImesiRate));
+        }
+
+        // --- Pricing ---
+        // Assumption (documented in code/backend/README.md): unit prices are NET
+        // (tax-exclusive); IVA/IMESI are added on top. IMESI is part of the base for
+        // IVA (Uruguay), so IVA is computed on (net + IMESI). This assumption depends
+        // on how the importer's MVD Factura prices are expressed and may need revisiting.
+        var subtotal = lines.Sum(l => l.UnitPrice * l.Quantity);
+        var discount = await promotionService.CalculateBestDiscountAsync(subtotal);
+        var discountFactor = subtotal > 0 ? (subtotal - discount) / subtotal : 0m;
+
+        decimal taxTotal = 0m;
+        foreach (var line in lines)
+        {
+            var lineNet = line.UnitPrice * line.Quantity * discountFactor;
+            var lineImesi = lineNet * line.ImesiRate;
+            var lineIva = (lineNet + lineImesi) * line.IvaRate;
+            taxTotal += lineImesi + lineIva;
+
+            await orderItems.AddAsync(new OrderItem
             {
                 Id = Guid.NewGuid(),
                 OrderId = order.Id,
-                VariantId = item.VariantId,
-                Quantity = item.Quantity,
-                UnitPriceAtPurchase = unitPrice,
+                VariantId = line.VariantId,
+                Quantity = line.Quantity,
+                UnitPriceAtPurchase = line.UnitPrice,
             });
         }
 
-        order.Total = total;
+        order.Subtotal = decimal.Round(subtotal, 2);
+        order.Discount = decimal.Round(discount, 2);
+        order.TaxTotal = decimal.Round(taxTotal, 2);
+        order.Total = decimal.Round((subtotal - discount) + taxTotal, 2);
+
         await orders.AddAsync(order);
-        foreach (var orderItem in newOrderItems)
-        {
-            await orderItems.AddAsync(orderItem);
-        }
 
         foreach (var item in items)
         {

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace Backend.WebApi.Filters;
 
-// Returns RFC 9457 ProblemDetails for any unhandled exception, per CLAUDE.md backend conventions.
+// Returns RFC 9457 ProblemDetails for any unhandled exception.
 public class GlobalExceptionFilter(ILogger<GlobalExceptionFilter> logger) : IExceptionFilter
 {
     public void OnException(ExceptionContext context)

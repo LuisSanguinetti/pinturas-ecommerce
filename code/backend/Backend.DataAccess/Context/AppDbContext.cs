@@ -7,6 +7,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Variant> Variants => Set<Variant>();
+    public DbSet<Section> Sections => Set<Section>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Brand> Brands => Set<Brand>();
     public DbSet<Inventory> Inventories => Set<Inventory>();
@@ -26,17 +27,37 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<Product>().HasIndex(p => p.Code).IsUnique();
         modelBuilder.Entity<Customer>().HasIndex(c => c.Email).IsUnique();
+        modelBuilder.Entity<Section>().HasIndex(s => s.Slug).IsUnique();
+
+        // Section relationships. Deleting a section must not cascade-delete its
+        // products/categories — those just become unassigned (SetNull).
+        modelBuilder.Entity<Product>()
+            .HasOne(p => p.Section)
+            .WithMany(s => s.Products)
+            .HasForeignKey(p => p.SectionId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<Category>()
+            .HasOne(c => c.Section)
+            .WithMany(s => s.Categories)
+            .HasForeignKey(c => c.SectionId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<Customer>()
             .Property(c => c.Role)
             .HasConversion<int>();
 
-        // Guards against overselling under concurrent orders (CLAUDE.md obligation #5)
-        // using Postgres's built-in xmin system column as the concurrency token.
-        modelBuilder.Entity<Inventory>()
-            .Property<uint>("xmin")
-            .HasColumnName("xmin")
-            .IsRowVersion();
+        // Guards against overselling under concurrent orders using Postgres's
+        // built-in xmin system column as the concurrency token.
+        // Guarded to Postgres so the in-memory provider used by unit tests isn't
+        // asked to map the Postgres-specific xmin system column.
+        if (Database.IsNpgsql())
+        {
+            modelBuilder.Entity<Inventory>()
+                .Property<uint>("xmin")
+                .HasColumnName("xmin")
+                .IsRowVersion();
+        }
 
         modelBuilder.Entity<Category>()
             .HasOne(c => c.ParentCategory)

@@ -1,0 +1,67 @@
+using Backend.BusinessLogic.Promotions;
+using Backend.Domain.Entities;
+using Backend.Domain.Enums;
+
+namespace Backend.Tests;
+
+public class PromotionServiceTests
+{
+    private static PromotionService CreateService(Backend.DataAccess.Context.AppDbContext ctx)
+        => new(TestDbContextFactory.Repo<Promotion>(ctx));
+
+    private static Promotion Active(DiscountType type, decimal value) => new()
+    {
+        Id = Guid.NewGuid(),
+        Name = $"{type} {value}",
+        DiscountType = type,
+        Value = value,
+        StartsAt = DateTime.UtcNow.AddDays(-1),
+        EndsAt = DateTime.UtcNow.AddDays(1),
+    };
+
+    [Fact]
+    public async Task NoActivePromotions_ReturnsZero()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        Assert.Equal(0m, await CreateService(ctx).CalculateBestDiscountAsync(500m));
+    }
+
+    [Fact]
+    public async Task ExpiredPromotion_IsIgnored()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        ctx.Promotions.Add(new Promotion
+        {
+            Id = Guid.NewGuid(),
+            Name = "old",
+            DiscountType = DiscountType.Fixed,
+            Value = 50m,
+            StartsAt = DateTime.UtcNow.AddDays(-10),
+            EndsAt = DateTime.UtcNow.AddDays(-5),
+        });
+        await ctx.SaveChangesAsync();
+
+        Assert.Equal(0m, await CreateService(ctx).CalculateBestDiscountAsync(500m));
+    }
+
+    [Fact]
+    public async Task ReturnsBestOfMultipleActivePromotions()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        ctx.Promotions.Add(Active(DiscountType.Percentage, 10m)); // 10% of 200 = 20
+        ctx.Promotions.Add(Active(DiscountType.Fixed, 30m));        // 30
+        await ctx.SaveChangesAsync();
+
+        Assert.Equal(30m, await CreateService(ctx).CalculateBestDiscountAsync(200m));
+    }
+
+    [Fact]
+    public async Task DiscountNeverExceedsSubtotal()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        ctx.Promotions.Add(Active(DiscountType.Fixed, 500m));
+        await ctx.SaveChangesAsync();
+
+        Assert.Equal(80m, await CreateService(ctx).CalculateBestDiscountAsync(80m));
+    }
+}

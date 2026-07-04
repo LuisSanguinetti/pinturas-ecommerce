@@ -72,5 +72,5 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     private Guid GetCustomerId() => (Guid)HttpContext.Items[SessionAuthFilter.CustomerIdItemKey]!;
 
     private static OrderResponse ToResponse(Order order)
-        => new(order.Id, order.CustomerId, order.Status, order.Total, order.PlacedAt);
+        => new(order.Id, order.CustomerId, order.Status, order.Subtotal, order.Discount, order.TaxTotal, order.Total, order.PlacedAt);
 }

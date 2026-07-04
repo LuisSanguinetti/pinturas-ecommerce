@@ -7,7 +7,7 @@ public class Payment
     public Guid Id { get; set; }
     public Guid OrderId { get; set; }
 
-    // "MercadoPago" | "dLocal" — hosted checkout only, never raw card data (CLAUDE.md obligation #2).
+    // "MercadoPago" | "dLocal" — hosted checkout only, never raw card data (PCI).
     public required string Provider { get; set; }
     public string? ProviderReference { get; set; }
     public PaymentStatus Status { get; set; } = PaymentStatus.Pending;

@@ -1,7 +1,8 @@
 # Domain Model
 
 Core entities per [CLAUDE.md](../CLAUDE.md): Product, Variant, Category, Brand,
-Inventory, Cart, Order, Customer, Payment, Invoice, Promotion.
+Inventory, Cart, Order, Customer, Payment, Invoice, Promotion. Plus **Section**
+(see below), added to model the two-shop split.
 
 This is the reference model backend entities should be generated from — see
 "Working agreement for Claude Code" in the root CLAUDE.md ("model the domain
@@ -9,8 +10,14 @@ in `/design` first, then generate entities off it").
 
 ## Entity overview
 
-- **Product** — a sellable item as authored in the admin (name, description,
-  category, brand, SEO fields, marketing photos). Price/tax fields are
+- **Section** — top-level split of the store into "two shops under one company":
+  **Automotriz** and **Casa**. A section governs catalog navigation/presentation;
+  categories nest within a section and each product belongs to one. Modeled as an
+  entity (not an enum) so more sections can be added without a code change. Cart,
+  checkout, payments and invoicing are **shared** across sections (one company /
+  one RUT / one MVD Factura) — the split is catalog + presentation only.
+- **Product** — a sellable item as authored in the admin (section, category,
+  brand, description, SEO fields, marketing photos). Price/tax fields are
   seeded/reconciled from the MVD Factura importer via `Product.Code`
   (the invoicing-grade join key — see "Product importer" in CLAUDE.md).
 - **Variant** — a purchasable combination of a Product's color and container

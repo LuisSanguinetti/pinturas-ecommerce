@@ -11,7 +11,16 @@ public class Order
     // and Backend.Domain.StateMachine.OrderStateMachine for valid transitions.
     public OrderStatus Status { get; set; } = OrderStatus.Pending;
 
+    // Monetary breakdown, all in the store currency:
+    //   Subtotal   = sum of net (tax-exclusive) line prices
+    //   Discount   = amount removed by the applied promotion (on the net subtotal)
+    //   TaxTotal   = IVA + IMESI computed on the discounted net (see OrderService)
+    //   Total      = (Subtotal - Discount) + TaxTotal
+    public decimal Subtotal { get; set; }
+    public decimal Discount { get; set; }
+    public decimal TaxTotal { get; set; }
     public decimal Total { get; set; }
+
     public DateTime PlacedAt { get; set; }
 
     public Customer Customer { get; set; } = null!;
