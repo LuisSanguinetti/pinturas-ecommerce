@@ -1,0 +1,140 @@
+using Backend.DataAccess.Repositories;
+using Backend.Domain.Entities;
+
+namespace Backend.BusinessLogic.Catalog;
+
+public class ProductService(
+    IRepository<Product> products,
+    IRepository<Variant> variants,
+    IRepository<Inventory> inventories) : IProductService
+{
+    public Task<IReadOnlyList<Product>> ListAsync(Guid? categoryId, Guid? brandId)
+    {
+        if (categoryId is null && brandId is null)
+        {
+            return products.GetAllAsync();
+        }
+
+        return products.FindAsync(p =>
+            (categoryId == null || p.CategoryId == categoryId) &&
+            (brandId == null || p.BrandId == brandId));
+    }
+
+    public async Task<Product> GetByIdAsync(Guid id)
+        => await products.GetByIdAsync(id) ?? throw new KeyNotFoundException($"Product '{id}' not found.");
+
+    public async Task<Product> CreateAsync(string code, string name, string? description, Guid categoryId, Guid brandId, decimal basePrice, decimal ivaRate, decimal imesiRate)
+    {
+        var existing = await products.FindAsync(p => p.Code == code);
+        if (existing.Count > 0)
+        {
+            throw new InvalidOperationException($"A product with code '{code}' already exists.");
+        }
+
+        var product = new Product
+        {
+            Id = Guid.NewGuid(),
+            Code = code,
+            Name = name,
+            Description = description,
+            CategoryId = categoryId,
+            BrandId = brandId,
+            BasePrice = basePrice,
+            IvaRate = ivaRate,
+            ImesiRate = imesiRate,
+        };
+
+        await products.AddAsync(product);
+        await products.SaveChangesAsync();
+        return product;
+    }
+
+    public async Task<Product> UpdateAsync(Guid id, string name, string? description, Guid categoryId, Guid brandId, decimal basePrice, decimal ivaRate, decimal imesiRate)
+    {
+        var product = await GetByIdAsync(id);
+        product.Name = name;
+        product.Description = description;
+        product.CategoryId = categoryId;
+        product.BrandId = brandId;
+        product.BasePrice = basePrice;
+        product.IvaRate = ivaRate;
+        product.ImesiRate = imesiRate;
+
+        products.Update(product);
+        await products.SaveChangesAsync();
+        return product;
+    }
+
+    public async Task DeleteAsync(Guid id)
+    {
+        var product = await GetByIdAsync(id);
+        products.Remove(product);
+        await products.SaveChangesAsync();
+    }
+
+    public async Task<IReadOnlyList<Variant>> ListVariantsAsync(Guid productId)
+        => await variants.FindAsync(v => v.ProductId == productId);
+
+    public async Task<Variant> AddVariantAsync(Guid productId, string sku, string color, decimal sizeLiters, decimal? priceOverride, int initialStock)
+    {
+        _ = await GetByIdAsync(productId);
+
+        var variant = new Variant
+        {
+            Id = Guid.NewGuid(),
+            ProductId = productId,
+            Sku = sku,
+            Color = color,
+            SizeLiters = sizeLiters,
+            PriceOverride = priceOverride,
+        };
+        await variants.AddAsync(variant);
+
+        var inventory = new Inventory
+        {
+            Id = Guid.NewGuid(),
+            VariantId = variant.Id,
+            QuantityOnHand = initialStock,
+            QuantityReserved = 0,
+        };
+        await inventories.AddAsync(inventory);
+
+        await variants.SaveChangesAsync();
+        return variant;
+    }
+
+    public async Task<Variant> UpdateVariantAsync(Guid variantId, string sku, string color, decimal sizeLiters, decimal? priceOverride)
+    {
+        var variant = await variants.GetByIdAsync(variantId)
+            ?? throw new KeyNotFoundException($"Variant '{variantId}' not found.");
+
+        variant.Sku = sku;
+        variant.Color = color;
+        variant.SizeLiters = sizeLiters;
+        variant.PriceOverride = priceOverride;
+
+        variants.Update(variant);
+        await variants.SaveChangesAsync();
+        return variant;
+    }
+
+    public async Task RemoveVariantAsync(Guid variantId)
+    {
+        var variant = await variants.GetByIdAsync(variantId)
+            ?? throw new KeyNotFoundException($"Variant '{variantId}' not found.");
+
+        variants.Remove(variant);
+        await variants.SaveChangesAsync();
+    }
+
+    public async Task<Inventory> SetStockAsync(Guid variantId, int quantityOnHand)
+    {
+        var inventory = (await inventories.FindAsync(i => i.VariantId == variantId)).FirstOrDefault()
+            ?? throw new KeyNotFoundException($"Inventory for variant '{variantId}' not found.");
+
+        inventory.QuantityOnHand = quantityOnHand;
+        inventories.Update(inventory);
+        await inventories.SaveChangesAsync();
+        return inventory;
+    }
+}

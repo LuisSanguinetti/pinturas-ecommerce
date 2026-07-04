@@ -1,4 +1,10 @@
 using Backend.BusinessLogic.Auth;
+using Backend.BusinessLogic.Carts;
+using Backend.BusinessLogic.Catalog;
+using Backend.BusinessLogic.Invoicing;
+using Backend.BusinessLogic.Orders;
+using Backend.BusinessLogic.Payments;
+using Backend.BusinessLogic.Promotions;
 using Backend.BusinessLogic.Sessions;
 using Backend.DataAccess.Context;
 using Backend.DataAccess.Repositories;
@@ -21,7 +27,17 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 builder.Services.AddScoped<ISessionService, SessionService>();
 builder.Services.AddScoped<IPasswordHasherService, PasswordHasherService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ICategoryService, CategoryService>();
+builder.Services.AddScoped<IBrandService, BrandService>();
+builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<ICartService, CartService>();
+builder.Services.AddScoped<IPaymentGatewayService, PendingPaymentGatewayService>();
+builder.Services.AddScoped<IInvoiceService, ManualInvoiceService>();
+builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<IPromotionService, PromotionService>();
 builder.Services.AddScoped<SessionAuthFilter>();
+builder.Services.AddScoped<AdminAuthFilter>();
 
 var app = builder.Build();
 

@@ -22,4 +22,6 @@ public class Repository<T>(AppDbContext context) : IRepository<T> where T : clas
     public void Remove(T entity) => _dbSet.Remove(entity);
 
     public async Task<int> SaveChangesAsync() => await context.SaveChangesAsync();
+
+    public async Task ReloadAsync(T entity) => await context.Entry(entity).ReloadAsync();
 }

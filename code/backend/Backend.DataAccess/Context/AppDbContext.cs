@@ -25,6 +25,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.Entity<Product>().HasIndex(p => p.Code).IsUnique();
+        modelBuilder.Entity<Customer>().HasIndex(c => c.Email).IsUnique();
+
+        modelBuilder.Entity<Customer>()
+            .Property(c => c.Role)
+            .HasConversion<int>();
 
         // Guards against overselling under concurrent orders (CLAUDE.md obligation #5)
         // using Postgres's built-in xmin system column as the concurrency token.
