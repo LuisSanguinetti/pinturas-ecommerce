@@ -5,12 +5,15 @@ namespace Backend.BusinessLogic.Catalog;
 
 public class CategoryService(IRepository<Category> categories) : ICategoryService
 {
-    public Task<IReadOnlyList<Category>> ListAsync() => categories.GetAllAsync();
+    public async Task<IReadOnlyList<Category>> ListAsync(Guid? sectionId)
+        => sectionId is null
+            ? await categories.GetAllAsync()
+            : await categories.FindAsync(c => c.SectionId == sectionId);
 
     public async Task<Category> GetByIdAsync(Guid id)
         => await categories.GetByIdAsync(id) ?? throw new KeyNotFoundException($"Category '{id}' not found.");
 
-    public async Task<Category> CreateAsync(string name, string slug, Guid? parentCategoryId)
+    public async Task<Category> CreateAsync(string name, string slug, Guid? parentCategoryId, Guid? sectionId)
     {
         var category = new Category
         {
@@ -18,6 +21,7 @@ public class CategoryService(IRepository<Category> categories) : ICategoryServic
             Name = name,
             Slug = slug,
             ParentCategoryId = parentCategoryId,
+            SectionId = sectionId,
         };
 
         await categories.AddAsync(category);
@@ -25,12 +29,13 @@ public class CategoryService(IRepository<Category> categories) : ICategoryServic
         return category;
     }
 
-    public async Task<Category> UpdateAsync(Guid id, string name, string slug, Guid? parentCategoryId)
+    public async Task<Category> UpdateAsync(Guid id, string name, string slug, Guid? parentCategoryId, Guid? sectionId)
     {
         var category = await GetByIdAsync(id);
         category.Name = name;
         category.Slug = slug;
         category.ParentCategoryId = parentCategoryId;
+        category.SectionId = sectionId;
 
         categories.Update(category);
         await categories.SaveChangesAsync();

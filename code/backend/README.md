@@ -27,9 +27,20 @@ Run commands from `code/backend` (e.g. `dotnet build Backend.sln`, `dotnet test 
 
 CORS origins for the storefront/admin are configured under `Cors:AllowedOrigins`.
 
+## Store sections (Automotriz / Casa)
+
+The store is split into two top-level **sections** — Automotriz and Casa —
+modeled as a `Section` entity (seeded on startup). Each product belongs to one
+section and categories are organized per section, so the storefront can present
+two "shops" while **cart, checkout, payments and invoicing stay shared** (one
+company / one RUT / one MVD Factura). Filter with `?sectionId=` on
+`GET /api/products` and `GET /api/categories`. More sections can be added via
+`POST /api/sections` (admin) without any code change.
+
 ## Endpoints (high level)
 
 - `auth` — register / login / logout (GUID session tokens; send as `X-Session-Token`).
+- `sections` — public GET (drives the two-shop navigation), admin writes.
 - `categories`, `brands`, `products` (+ `variants`, stock) — public GET, admin writes.
 - `cart` — anonymous (`X-Cart-Token`) or logged-in.
 - `orders` — checkout, order history, admin status transitions.

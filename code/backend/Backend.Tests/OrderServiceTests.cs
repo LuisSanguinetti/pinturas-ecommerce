@@ -100,4 +100,120 @@ public class OrderServiceTests
         var inventory = ctx.Inventories.First(i => i.VariantId == variant.Id);
         Assert.Equal(3, inventory.QuantityReserved);
     }
+
+    [Fact]
+    public async Task Checkout_ComputesImesiIntoIvaBase()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        // net 100, IMESI 10% => 10, IVA 22% on (100+10)=110 => 24.20, tax = 34.20
+        var product = await TestData.AddProductAsync(ctx, basePrice: 100m, ivaRate: 0.22m, imesiRate: 0.10m);
+        var variant = await TestData.AddVariantAsync(ctx, product.Id, stock: 10);
+        var customerId = Guid.NewGuid();
+        var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 1);
+
+        var order = await CreateService(ctx).CheckoutAsync(customerId, cart.Id);
+
+        Assert.Equal(100m, order.Subtotal);
+        Assert.Equal(34.20m, order.TaxTotal);
+        Assert.Equal(134.20m, order.Total);
+    }
+
+    [Fact]
+    public async Task Checkout_AppliesFixedPromotion()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        var product = await TestData.AddProductAsync(ctx, basePrice: 100m, ivaRate: 0.22m);
+        var variant = await TestData.AddVariantAsync(ctx, product.Id, stock: 10);
+        ctx.Promotions.Add(new Promotion
+        {
+            Id = Guid.NewGuid(),
+            Name = "$30 off",
+            DiscountType = DiscountType.Fixed,
+            Value = 30m,
+            StartsAt = DateTime.UtcNow.AddDays(-1),
+            EndsAt = DateTime.UtcNow.AddDays(1),
+        });
+        await ctx.SaveChangesAsync();
+
+        var customerId = Guid.NewGuid();
+        var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 2);
+
+        var order = await CreateService(ctx).CheckoutAsync(customerId, cart.Id);
+
+        Assert.Equal(200m, order.Subtotal);
+        Assert.Equal(30m, order.Discount);
+        Assert.Equal(37.40m, order.TaxTotal);
+        Assert.Equal(207.40m, order.Total);
+    }
+
+    [Fact]
+    public async Task ConfirmPayment_Approved_MarksPaidAndEmitsInvoice()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        var product = await TestData.AddProductAsync(ctx, basePrice: 100m);
+        var variant = await TestData.AddVariantAsync(ctx, product.Id, stock: 10);
+        var customerId = Guid.NewGuid();
+        var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 2);
+        var service = CreateService(ctx);
+        var order = await service.CheckoutAsync(customerId, cart.Id);
+
+        var confirmed = await service.ConfirmPaymentAsync(order.Id, approved: true);
+
+        Assert.Equal(OrderStatus.Paid, confirmed.Status);
+        Assert.Equal(PaymentStatus.Approved, ctx.Payments.First(p => p.OrderId == order.Id).Status);
+        Assert.True(ctx.Invoices.Any(i => i.OrderId == order.Id));
+    }
+
+    [Fact]
+    public async Task ConfirmPayment_Rejected_ReleasesStock()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        var product = await TestData.AddProductAsync(ctx, basePrice: 100m);
+        var variant = await TestData.AddVariantAsync(ctx, product.Id, stock: 10);
+        var customerId = Guid.NewGuid();
+        var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 4);
+        var service = CreateService(ctx);
+        var order = await service.CheckoutAsync(customerId, cart.Id);
+
+        var confirmed = await service.ConfirmPaymentAsync(order.Id, approved: false);
+
+        Assert.Equal(OrderStatus.PaymentFailed, confirmed.Status);
+        Assert.Equal(0, ctx.Inventories.First(i => i.VariantId == variant.Id).QuantityReserved);
+    }
+
+    [Fact]
+    public async Task UpdateStatus_Cancelled_ReleasesStock()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        var product = await TestData.AddProductAsync(ctx, basePrice: 100m);
+        var variant = await TestData.AddVariantAsync(ctx, product.Id, stock: 10);
+        var customerId = Guid.NewGuid();
+        var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 4);
+        var service = CreateService(ctx);
+        var order = await service.CheckoutAsync(customerId, cart.Id);
+
+        await service.UpdateStatusAsync(order.Id, OrderStatus.Cancelled);
+
+        Assert.Equal(0, ctx.Inventories.First(i => i.VariantId == variant.Id).QuantityReserved);
+    }
+
+    [Fact]
+    public async Task UpdateStatus_Shipped_FulfillsStock()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        var product = await TestData.AddProductAsync(ctx, basePrice: 100m);
+        var variant = await TestData.AddVariantAsync(ctx, product.Id, stock: 10);
+        var customerId = Guid.NewGuid();
+        var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 3);
+        var service = CreateService(ctx);
+        var order = await service.CheckoutAsync(customerId, cart.Id);
+        await service.ConfirmPaymentAsync(order.Id, approved: true);
+        await service.UpdateStatusAsync(order.Id, OrderStatus.Processing);
+
+        await service.UpdateStatusAsync(order.Id, OrderStatus.Shipped);
+
+        var inventory = ctx.Inventories.First(i => i.VariantId == variant.Id);
+        Assert.Equal(7, inventory.QuantityOnHand);   // 10 - 3 fulfilled
+        Assert.Equal(0, inventory.QuantityReserved);
+    }
 }

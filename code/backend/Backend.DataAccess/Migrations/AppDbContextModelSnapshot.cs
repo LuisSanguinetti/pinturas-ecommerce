@@ -94,6 +94,9 @@ namespace Backend.DataAccess.Migrations
                     b.Property<Guid?>("ParentCategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("SectionId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasColumnType("text");
@@ -101,6 +104,8 @@ namespace Backend.DataAccess.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ParentCategoryId");
+
+                    b.HasIndex("SectionId");
 
                     b.ToTable("Categories");
                 });
@@ -312,6 +317,9 @@ namespace Backend.DataAccess.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("SectionId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("BrandId");
@@ -320,6 +328,8 @@ namespace Backend.DataAccess.Migrations
 
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("SectionId");
 
                     b.ToTable("Products");
                 });
@@ -349,6 +359,28 @@ namespace Backend.DataAccess.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Promotions");
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.Section", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Slug")
+                        .IsUnique();
+
+                    b.ToTable("Sections");
                 });
 
             modelBuilder.Entity("Backend.Domain.Entities.Session", b =>
@@ -438,7 +470,14 @@ namespace Backend.DataAccess.Migrations
                         .HasForeignKey("ParentCategoryId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Backend.Domain.Entities.Section", "Section")
+                        .WithMany("Categories")
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("ParentCategory");
+
+                    b.Navigation("Section");
                 });
 
             modelBuilder.Entity("Backend.Domain.Entities.Inventory", b =>
@@ -514,9 +553,16 @@ namespace Backend.DataAccess.Migrations
                         .WithMany("Products")
                         .HasForeignKey("CategoryId");
 
+                    b.HasOne("Backend.Domain.Entities.Section", "Section")
+                        .WithMany("Products")
+                        .HasForeignKey("SectionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Brand");
 
                     b.Navigation("Category");
+
+                    b.Navigation("Section");
                 });
 
             modelBuilder.Entity("Backend.Domain.Entities.Session", b =>
@@ -577,6 +623,13 @@ namespace Backend.DataAccess.Migrations
             modelBuilder.Entity("Backend.Domain.Entities.Product", b =>
                 {
                     b.Navigation("Variants");
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.Section", b =>
+                {
+                    b.Navigation("Categories");
+
+                    b.Navigation("Products");
                 });
 
             modelBuilder.Entity("Backend.Domain.Entities.Variant", b =>

@@ -11,13 +11,14 @@ public class ProductService(
 {
     private const int MaxPageSize = 100;
 
-    public async Task<PagedResult<Product>> ListAsync(Guid? categoryId, Guid? brandId, int page, int pageSize)
+    public async Task<PagedResult<Product>> ListAsync(Guid? sectionId, Guid? categoryId, Guid? brandId, int page, int pageSize)
     {
         page = page < 1 ? 1 : page;
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
         var (items, total) = await products.GetPagedAsync(
-            p => (categoryId == null || p.CategoryId == categoryId) &&
+            p => (sectionId == null || p.SectionId == sectionId) &&
+                 (categoryId == null || p.CategoryId == categoryId) &&
                  (brandId == null || p.BrandId == brandId),
             p => p.Code,
             page,
@@ -29,7 +30,7 @@ public class ProductService(
     public async Task<Product> GetByIdAsync(Guid id)
         => await products.GetByIdAsync(id) ?? throw new KeyNotFoundException($"Product '{id}' not found.");
 
-    public async Task<Product> CreateAsync(string code, string name, string? description, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl)
+    public async Task<Product> CreateAsync(string code, string name, string? description, Guid? sectionId, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl)
     {
         var existing = await products.FindAsync(p => p.Code == code);
         if (existing.Count > 0)
@@ -43,6 +44,7 @@ public class ProductService(
             Code = code,
             Name = name,
             Description = description,
+            SectionId = sectionId,
             CategoryId = categoryId,
             BrandId = brandId,
             BasePrice = basePrice,
@@ -56,11 +58,12 @@ public class ProductService(
         return product;
     }
 
-    public async Task<Product> UpdateAsync(Guid id, string name, string? description, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl)
+    public async Task<Product> UpdateAsync(Guid id, string name, string? description, Guid? sectionId, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl)
     {
         var product = await GetByIdAsync(id);
         product.Name = name;
         product.Description = description;
+        product.SectionId = sectionId;
         product.CategoryId = categoryId;
         product.BrandId = brandId;
         product.BasePrice = basePrice;

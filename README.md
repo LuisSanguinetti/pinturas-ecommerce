@@ -24,6 +24,24 @@ Mercado Pago / dLocal (payments), hosted on Render (São Paulo region).
 See `design/` for the domain model, order state machine, and architecture
 decision records.
 
+## Project status — what's left
+
+The **backend** is functionally complete and tested for everything that doesn't
+depend on an external account/format. The pieces below are **deferred, blocked on
+the client / provider** (not on development). Details + exact TODO locations are in
+[`code/backend/README.md`](code/backend/README.md).
+
+| Piece | Status | Blocked on |
+|-------|--------|-----------|
+| **Payments** (Mercado Pago / dLocal) | Stubbed (`PendingPaymentGatewayService`) | Merchant account + API credentials |
+| **CFE e-invoicing** (MVD Factura) — ⚠️ legally required | Stubbed (`ManualInvoiceService`, queues only) | Confirm if MVD Factura has an API + integration docs |
+| **Product importer format** | Engine done + tested; only a CSV parser with a *guessed* column layout | A real sample export from MVD Factura |
+| **Product image uploads** (R2 / S3) | `ImageUrl` field works; upload is a stub | Object-storage bucket + credentials |
+
+Also not started (separate work): the **storefront (Next.js)** and **admin
+(Angular)** are still empty scaffolds. Optional backend follow-up: HTTP-level
+integration tests for the auth filters (service-level logic is already tested).
+
 ## ⚠️ Hosting — spending limits (do this at subscribe time)
 
 ❗ **Set hard spending / cost limits on the hosting account so runaway usage can

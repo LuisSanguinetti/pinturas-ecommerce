@@ -12,8 +12,9 @@ public class Product
     public string? Description { get; set; }
 
     // Nullable: a freshly imported product carries only invoicing-grade fields and
-    // isn't categorized/branded until an admin authors that in the panel. The importer
-    // never sets or overwrites these (see IProductImporter).
+    // isn't sectioned/categorized/branded until an admin authors that in the panel.
+    // The importer never sets or overwrites these (see IProductImporter).
+    public Guid? SectionId { get; set; }
     public Guid? CategoryId { get; set; }
     public Guid? BrandId { get; set; }
 
@@ -25,6 +26,7 @@ public class Product
     // The file itself is never stored on the app server — see IImageStorageService.
     public string? ImageUrl { get; set; }
 
+    public Section? Section { get; set; }
     public Category? Category { get; set; }
     public Brand? Brand { get; set; }
     public ICollection<Variant> Variants { get; set; } = new List<Variant>();

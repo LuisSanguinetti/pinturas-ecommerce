@@ -2,12 +2,19 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Backend.WebApi.Contracts;
 
+public record SectionRequest(
+    [property: Required] string Name,
+    [property: Required] string Slug);
+
+public record SectionResponse(Guid Id, string Name, string Slug);
+
 public record CategoryRequest(
     [property: Required] string Name,
     [property: Required] string Slug,
-    Guid? ParentCategoryId);
+    Guid? ParentCategoryId,
+    Guid? SectionId);
 
-public record CategoryResponse(Guid Id, string Name, string Slug, Guid? ParentCategoryId);
+public record CategoryResponse(Guid Id, string Name, string Slug, Guid? ParentCategoryId, Guid? SectionId);
 
 public record BrandRequest([property: Required] string Name);
 
@@ -17,6 +24,7 @@ public record ProductRequest(
     [property: Required] string Code,
     [property: Required] string Name,
     string? Description,
+    Guid? SectionId,
     Guid? CategoryId,
     Guid? BrandId,
     [property: Range(0, double.MaxValue)] decimal BasePrice,
@@ -29,6 +37,7 @@ public record ProductResponse(
     string Code,
     string Name,
     string? Description,
+    Guid? SectionId,
     Guid? CategoryId,
     Guid? BrandId,
     decimal BasePrice,

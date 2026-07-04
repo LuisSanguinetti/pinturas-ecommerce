@@ -19,6 +19,8 @@ public static class DbInitializer
         var db = services.GetRequiredService<AppDbContext>();
         await db.Database.MigrateAsync();
 
+        await SeedSectionsAsync(db);
+
         var config = services.GetRequiredService<IConfiguration>();
         var email = config["Seed:Admin:Email"];
         var password = config["Seed:Admin:Password"];
@@ -46,6 +48,27 @@ public static class DbInitializer
         admin.PasswordHash = hasher.Hash(admin, password);
 
         db.Customers.Add(admin);
+        await db.SaveChangesAsync();
+    }
+
+    // Seeds the two governing store sections. Idempotent (matched on slug) so more
+    // can be added later via the admin without disturbing these.
+    private static async Task SeedSectionsAsync(AppDbContext db)
+    {
+        var defaults = new[]
+        {
+            ("Automotriz", "automotriz"),
+            ("Casa", "casa"),
+        };
+
+        foreach (var (name, slug) in defaults)
+        {
+            if (!await db.Sections.AnyAsync(s => s.Slug == slug))
+            {
+                db.Sections.Add(new Section { Id = Guid.NewGuid(), Name = name, Slug = slug });
+            }
+        }
+
         await db.SaveChangesAsync();
     }
 }
