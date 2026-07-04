@@ -1,0 +1,46 @@
+using Backend.DataAccess.Repositories;
+using Backend.Domain.Entities;
+
+namespace Backend.BusinessLogic.Catalog;
+
+public class CategoryService(IRepository<Category> categories) : ICategoryService
+{
+    public Task<IReadOnlyList<Category>> ListAsync() => categories.GetAllAsync();
+
+    public async Task<Category> GetByIdAsync(Guid id)
+        => await categories.GetByIdAsync(id) ?? throw new KeyNotFoundException($"Category '{id}' not found.");
+
+    public async Task<Category> CreateAsync(string name, string slug, Guid? parentCategoryId)
+    {
+        var category = new Category
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            Slug = slug,
+            ParentCategoryId = parentCategoryId,
+        };
+
+        await categories.AddAsync(category);
+        await categories.SaveChangesAsync();
+        return category;
+    }
+
+    public async Task<Category> UpdateAsync(Guid id, string name, string slug, Guid? parentCategoryId)
+    {
+        var category = await GetByIdAsync(id);
+        category.Name = name;
+        category.Slug = slug;
+        category.ParentCategoryId = parentCategoryId;
+
+        categories.Update(category);
+        await categories.SaveChangesAsync();
+        return category;
+    }
+
+    public async Task DeleteAsync(Guid id)
+    {
+        var category = await GetByIdAsync(id);
+        categories.Remove(category);
+        await categories.SaveChangesAsync();
+    }
+}

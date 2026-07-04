@@ -1,4 +1,7 @@
 using Backend.BusinessLogic.Sessions;
+using Backend.DataAccess.Repositories;
+using Backend.Domain.Entities;
+using Backend.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -33,3 +36,37 @@ public class SessionAuthFilter(ISessionService sessionService) : IAsyncAuthoriza
 
 // Usage: [ServiceFilter(typeof(SessionAuthFilter))] on controllers/actions that require auth.
 public class AuthorizeSessionAttribute() : ServiceFilterAttribute(typeof(SessionAuthFilter));
+
+// Same token validation as SessionAuthFilter, plus a CustomerRole.Admin check —
+// used to gate the admin-only CRUD endpoints (catalog, promotions, order management).
+public class AdminAuthFilter(ISessionService sessionService, IRepository<Customer> customers) : IAsyncAuthorizationFilter
+{
+    public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
+    {
+        if (!context.HttpContext.Request.Headers.TryGetValue("X-Session-Token", out var tokenHeader)
+            || !Guid.TryParse(tokenHeader, out var token))
+        {
+            context.Result = new UnauthorizedResult();
+            return;
+        }
+
+        var customerId = await sessionService.GetCustomerIdAsync(token);
+        if (customerId is null)
+        {
+            context.Result = new UnauthorizedResult();
+            return;
+        }
+
+        var customer = await customers.GetByIdAsync(customerId.Value);
+        if (customer is null || customer.Role != CustomerRole.Admin)
+        {
+            context.Result = new ForbidResult();
+            return;
+        }
+
+        context.HttpContext.Items[SessionAuthFilter.CustomerIdItemKey] = customerId.Value;
+    }
+}
+
+// Usage: [ServiceFilter(typeof(AdminAuthFilter))] on controllers/actions restricted to admins.
+public class AuthorizeAdminAttribute() : ServiceFilterAttribute(typeof(AdminAuthFilter));

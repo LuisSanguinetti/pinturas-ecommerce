@@ -1,0 +1,87 @@
+using Backend.BusinessLogic.Catalog;
+using Backend.Domain.Entities;
+using Backend.WebApi.Contracts;
+using Backend.WebApi.Filters;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Backend.WebApi.Controllers;
+
+[ApiController]
+[Route("api/products")]
+public class ProductsController(IProductService productService) : ControllerBase
+{
+    [HttpGet]
+    public async Task<ActionResult<IReadOnlyList<ProductResponse>>> List([FromQuery] Guid? categoryId, [FromQuery] Guid? brandId)
+        => Ok((await productService.ListAsync(categoryId, brandId)).Select(ToResponse));
+
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<ProductResponse>> GetById(Guid id)
+        => Ok(ToResponse(await productService.GetByIdAsync(id)));
+
+    [HttpPost]
+    [ServiceFilter(typeof(AdminAuthFilter))]
+    public async Task<ActionResult<ProductResponse>> Create(ProductRequest request)
+    {
+        var product = await productService.CreateAsync(
+            request.Code, request.Name, request.Description, request.CategoryId, request.BrandId,
+            request.BasePrice, request.IvaRate, request.ImesiRate);
+        return CreatedAtAction(nameof(GetById), new { id = product.Id }, ToResponse(product));
+    }
+
+    [HttpPut("{id:guid}")]
+    [ServiceFilter(typeof(AdminAuthFilter))]
+    public async Task<ActionResult<ProductResponse>> Update(Guid id, ProductRequest request)
+        => Ok(ToResponse(await productService.UpdateAsync(
+            id, request.Name, request.Description, request.CategoryId, request.BrandId,
+            request.BasePrice, request.IvaRate, request.ImesiRate)));
+
+    [HttpDelete("{id:guid}")]
+    [ServiceFilter(typeof(AdminAuthFilter))]
+    public async Task<IActionResult> Delete(Guid id)
+    {
+        await productService.DeleteAsync(id);
+        return NoContent();
+    }
+
+    [HttpGet("{productId:guid}/variants")]
+    public async Task<ActionResult<IReadOnlyList<VariantResponse>>> ListVariants(Guid productId)
+        => Ok((await productService.ListVariantsAsync(productId)).Select(ToResponse));
+
+    [HttpPost("{productId:guid}/variants")]
+    [ServiceFilter(typeof(AdminAuthFilter))]
+    public async Task<ActionResult<VariantResponse>> AddVariant(Guid productId, VariantRequest request)
+    {
+        var variant = await productService.AddVariantAsync(
+            productId, request.Sku, request.Color, request.SizeLiters, request.PriceOverride, request.InitialStock);
+        return CreatedAtAction(nameof(ListVariants), new { productId }, ToResponse(variant));
+    }
+
+    [HttpPut("variants/{variantId:guid}")]
+    [ServiceFilter(typeof(AdminAuthFilter))]
+    public async Task<ActionResult<VariantResponse>> UpdateVariant(Guid variantId, VariantRequest request)
+        => Ok(ToResponse(await productService.UpdateVariantAsync(
+            variantId, request.Sku, request.Color, request.SizeLiters, request.PriceOverride)));
+
+    [HttpDelete("variants/{variantId:guid}")]
+    [ServiceFilter(typeof(AdminAuthFilter))]
+    public async Task<IActionResult> RemoveVariant(Guid variantId)
+    {
+        await productService.RemoveVariantAsync(variantId);
+        return NoContent();
+    }
+
+    [HttpPut("variants/{variantId:guid}/stock")]
+    [ServiceFilter(typeof(AdminAuthFilter))]
+    public async Task<ActionResult<InventoryResponse>> SetStock(Guid variantId, SetStockRequest request)
+    {
+        var inventory = await productService.SetStockAsync(variantId, request.QuantityOnHand);
+        return Ok(new InventoryResponse(inventory.VariantId, inventory.QuantityOnHand, inventory.QuantityReserved));
+    }
+
+    private static ProductResponse ToResponse(Product product) => new(
+        product.Id, product.Code, product.Name, product.Description,
+        product.CategoryId, product.BrandId, product.BasePrice, product.IvaRate, product.ImesiRate);
+
+    private static VariantResponse ToResponse(Variant variant) => new(
+        variant.Id, variant.ProductId, variant.Sku, variant.Color, variant.SizeLiters, variant.PriceOverride);
+}
