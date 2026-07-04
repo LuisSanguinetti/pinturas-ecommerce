@@ -1,0 +1,36 @@
+name: Build Storefront
+
+on:
+  pull_request:
+    paths:
+      - 'code/storefront/**'
+  push:
+    branches: [main]
+    paths:
+      - 'code/storefront/**'
+
+jobs:
+  build:
+    name: Lint and Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: code/storefront
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: code/storefront/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build

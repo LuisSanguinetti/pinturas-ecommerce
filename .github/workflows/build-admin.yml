@@ -1,0 +1,36 @@
+name: Build Admin
+
+on:
+  pull_request:
+    paths:
+      - 'code/admin/**'
+  push:
+    branches: [main]
+    paths:
+      - 'code/admin/**'
+
+jobs:
+  build:
+    name: Test and Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: code/admin
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: code/admin/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npm test -- --watch=false --browsers=ChromeHeadless
+
+      - name: Build
+        run: npm run build

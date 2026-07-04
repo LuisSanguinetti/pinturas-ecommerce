@@ -141,3 +141,13 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Claude Code (never commit local Claude config/context)
+CLAUDE.md
+.claude/
+
+# .NET
+bin/
+obj/
+*.user
+.vs/

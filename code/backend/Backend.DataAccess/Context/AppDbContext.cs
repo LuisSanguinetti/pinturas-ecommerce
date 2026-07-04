@@ -1,0 +1,58 @@
+using Backend.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Backend.DataAccess.Context;
+
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Variant> Variants => Set<Variant>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Brand> Brands => Set<Brand>();
+    public DbSet<Inventory> Inventories => Set<Inventory>();
+    public DbSet<Cart> Carts => Set<Cart>();
+    public DbSet<CartItem> CartItems => Set<CartItem>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<Promotion> Promotions => Set<Promotion>();
+    public DbSet<Session> Sessions => Set<Session>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Product>().HasIndex(p => p.Code).IsUnique();
+
+        // Guards against overselling under concurrent orders (CLAUDE.md obligation #5)
+        // using Postgres's built-in xmin system column as the concurrency token.
+        modelBuilder.Entity<Inventory>()
+            .Property<uint>("xmin")
+            .HasColumnName("xmin")
+            .IsRowVersion();
+
+        modelBuilder.Entity<Category>()
+            .HasOne(c => c.ParentCategory)
+            .WithMany(c => c.SubCategories)
+            .HasForeignKey(c => c.ParentCategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Order>()
+            .Property(o => o.Status)
+            .HasConversion<int>();
+
+        modelBuilder.Entity<Payment>()
+            .Property(p => p.Status)
+            .HasConversion<int>();
+
+        modelBuilder.Entity<Invoice>()
+            .Property(i => i.Status)
+            .HasConversion<int>();
+
+        modelBuilder.Entity<Promotion>()
+            .Property(p => p.DiscountType)
+            .HasConversion<int>();
+    }
+}
