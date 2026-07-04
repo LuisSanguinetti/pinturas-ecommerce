@@ -1,0 +1,28 @@
+name: Build Backend
+
+on:
+  pull_request:
+    paths:
+      - 'code/backend/**'
+  push:
+    branches: [main]
+    paths:
+      - 'code/backend/**'
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore code/backend/Backend/Backend.csproj
+
+      - name: Build
+        run: dotnet build code/backend/Backend/Backend.csproj --no-restore --configuration Release
