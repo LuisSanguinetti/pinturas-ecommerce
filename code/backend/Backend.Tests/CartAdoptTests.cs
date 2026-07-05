@@ -1,0 +1,45 @@
+using Backend.BusinessLogic.Carts;
+using Backend.Domain.Entities;
+
+namespace Backend.Tests;
+
+public class CartAdoptTests
+{
+    private static CartService CreateService(Backend.DataAccess.Context.AppDbContext ctx)
+        => new(
+            TestDbContextFactory.Repo<Cart>(ctx),
+            TestDbContextFactory.Repo<CartItem>(ctx),
+            TestDbContextFactory.Repo<Variant>(ctx),
+            TestDbContextFactory.Repo<Product>(ctx),
+            TestDbContextFactory.Repo<Inventory>(ctx));
+
+    [Fact]
+    public async Task Adopt_MovesAnonymousItemsToCustomerCart_AndMergesQuantities()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        var product = await TestData.AddProductAsync(ctx, 100m);
+        var variantA = await TestData.AddVariantAsync(ctx, product.Id, stock: 50);
+        var variantB = await TestData.AddVariantAsync(ctx, product.Id, stock: 50);
+        var customerId = Guid.NewGuid();
+        var cartToken = Guid.NewGuid();
+        var service = CreateService(ctx);
+
+        // Anonymous cart: 2 of A, 1 of B.
+        var anon = await service.GetOrCreateCartAsync(null, cartToken);
+        await service.AddItemAsync(anon.Cart.Id, variantA.Id, 2);
+        await service.AddItemAsync(anon.Cart.Id, variantB.Id, 1);
+
+        // Customer already has a cart with 3 of A.
+        var customerCart = await service.GetOrCreateCartAsync(customerId, null);
+        await service.AddItemAsync(customerCart.Cart.Id, variantA.Id, 3);
+
+        var merged = await service.AdoptAnonymousCartAsync(customerId, cartToken);
+
+        // A: 3 + 2 = 5 (merged), B: 1 (moved).
+        Assert.Equal(2, merged.Items.Count);
+        Assert.Equal(5, merged.Items.First(i => i.VariantId == variantA.Id).Quantity);
+        Assert.Equal(1, merged.Items.First(i => i.VariantId == variantB.Id).Quantity);
+        // Anonymous cart is gone.
+        Assert.DoesNotContain(ctx.Carts, c => c.Id == anon.Cart.Id);
+    }
+}

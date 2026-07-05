@@ -1,6 +1,7 @@
 using Backend.BusinessLogic.Carts;
 using Backend.BusinessLogic.Sessions;
 using Backend.WebApi.Contracts;
+using Backend.WebApi.Filters;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Backend.WebApi.Controllers;
@@ -47,6 +48,17 @@ public class CartController(ICartService cartService, ISessionService sessionSer
         return Ok(ToResponse(view));
     }
 
+    // Called after sign-in: merges the shopper's anonymous cart (X-Cart-Token) into
+    // their customer cart so nothing added before logging in is lost at checkout.
+    [HttpPost("adopt")]
+    [AuthorizeSession]
+    public async Task<ActionResult<CartResponse>> Adopt([FromHeader(Name = "X-Cart-Token")] Guid cartToken)
+    {
+        var customerId = (Guid)HttpContext.Items[SessionAuthFilter.CustomerIdItemKey]!;
+        var view = await cartService.AdoptAnonymousCartAsync(customerId, cartToken);
+        return Ok(ToResponse(view));
+    }
+
     private async Task<(Guid? CustomerId, Guid? CartToken)> ResolveIdentityAsync()
     {
         if (Request.Headers.TryGetValue("X-Session-Token", out var sessionHeader)
@@ -70,5 +82,6 @@ public class CartController(ICartService cartService, ISessionService sessionSer
     private static CartResponse ToResponse(CartView view) => new(
         view.Cart.Id,
         view.Cart.SessionToken,
-        view.Items.Select(i => new CartItemResponse(i.Id, i.VariantId, i.Quantity)).ToList());
+        view.Items.Select(i => new CartItemResponse(
+            i.ItemId, i.VariantId, i.ProductId, i.ProductName, i.VariantLabel, i.UnitPrice, i.Quantity, i.ImageUrl)).ToList());
 }
