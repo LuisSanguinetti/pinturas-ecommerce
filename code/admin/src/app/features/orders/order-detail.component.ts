@@ -1,0 +1,91 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { OrderService } from '../../core/services/order.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { Order, OrderItem, OrderStatus, ORDER_STATUS_LABELS } from '../../core/models/order.models';
+
+@Component({
+  selector: 'app-order-detail',
+  imports: [RouterLink, DatePipe, DecimalPipe],
+  templateUrl: './order-detail.component.html',
+})
+export class OrderDetailComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly service = inject(OrderService);
+  private readonly notify = inject(NotificationService);
+
+  readonly order = signal<Order | null>(null);
+  readonly items = signal<OrderItem[]>([]);
+  readonly error = signal<string | null>(null);
+  readonly busy = signal(false);
+
+  readonly labels = ORDER_STATUS_LABELS;
+  readonly OrderStatus = OrderStatus;
+  // Statuses an admin can transition to (the service validates legality).
+  readonly transitions: OrderStatus[] = [
+    OrderStatus.Processing,
+    OrderStatus.Shipped,
+    OrderStatus.Delivered,
+    OrderStatus.Cancelled,
+    OrderStatus.Refunded,
+  ];
+
+  ngOnInit(): void {
+    const id = this.route.snapshot.paramMap.get('id')!;
+    this.reload(id);
+  }
+
+  private reload(id: string): void {
+    this.service.get(id).subscribe({
+      next: (o) => this.order.set(o),
+      error: (err) => this.error.set(err?.error?.detail ?? 'Order not found.'),
+    });
+    this.service.items(id).subscribe({
+      next: (i) => this.items.set(i),
+      error: () => {},
+    });
+  }
+
+  statusLabel(status: OrderStatus): string {
+    return this.labels[status];
+  }
+
+  confirmPayment(approved: boolean): void {
+    const order = this.order();
+    if (!order) {
+      return;
+    }
+    this.busy.set(true);
+    this.service.confirmPayment(order.id, approved).subscribe({
+      next: (o) => {
+        this.order.set(o);
+        this.notify.success(approved ? 'Payment marked approved.' : 'Payment marked rejected.');
+        this.busy.set(false);
+      },
+      error: (err) => {
+        this.notify.error(err?.error?.detail ?? 'Could not update payment.');
+        this.busy.set(false);
+      },
+    });
+  }
+
+  changeStatus(status: OrderStatus): void {
+    const order = this.order();
+    if (!order) {
+      return;
+    }
+    this.busy.set(true);
+    this.service.updateStatus(order.id, status).subscribe({
+      next: (o) => {
+        this.order.set(o);
+        this.notify.success(`Status changed to ${this.statusLabel(status)}.`);
+        this.busy.set(false);
+      },
+      error: (err) => {
+        this.notify.error(err?.error?.detail ?? 'Invalid transition.');
+        this.busy.set(false);
+      },
+    });
+  }
+}

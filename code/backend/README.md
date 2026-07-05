@@ -14,18 +14,43 @@ Run commands from `code/backend` (e.g. `dotnet build Backend.sln`, `dotnet test 
 
 ## Running locally
 
-1. Start a Postgres matching `ConnectionStrings:DefaultConnection` in
-   `Backend.WebApi/appsettings.json` (default `localhost:5432`, db `pinturas`).
-2. `dotnet run --project Backend.WebApi`. On startup the app **applies EF
-   migrations automatically** and **seeds an initial admin** from `Seed:Admin`
-   in config. Swagger UI is served in Development.
-3. Log in as the seed admin (`POST /api/auth/login`) to reach admin-gated
-   endpoints. **Change the seed admin password per environment** — the default in
-   `appsettings.json` is a placeholder.
+1. Start a Postgres matching the dev connection string in
+   `Backend.WebApi/appsettings.Development.json` (default `localhost:5432`, db `pinturas`).
+2. `dotnet run --project Backend.WebApi` (defaults to the `Development` environment).
+   On startup the app **applies EF migrations automatically**, seeds the store
+   **sections** (Automotriz / Casa), and seeds a **dev admin** from `Seed:Admin`.
+   Swagger UI is served in Development.
+3. Log in as the dev admin (`POST /api/auth/login`,
+   `admin@pinturas.local` / `ChangeMe_123!`) to reach admin-gated endpoints.
 
 `GET /api/health` reports liveness + DB connectivity.
 
-CORS origins for the storefront/admin are configured under `Cors:AllowedOrigins`.
+## Configuration & environments
+
+Config layers (later overrides earlier): `appsettings.json` → `appsettings.{Environment}.json`
+→ **environment variables** (which win). `ASPNETCORE_ENVIRONMENT` selects the environment.
+
+- **`appsettings.json`** — shared, non-secret only (logging, allowed hosts).
+- **`appsettings.Development.json`** — local dev values: Postgres connection string,
+  CORS origins (`localhost:3000/4200`), and the **dev admin** (`Seed:Admin`). The
+  password here is a throwaway dev placeholder and only applies to a disposable local DB.
+- **`appsettings.Production.json`** — non-secret prod tweaks (logging). **All secrets
+  and environment-specific values come from environment variables** on the host (Render).
+
+### Required environment variables in Production
+
+| Variable | Purpose |
+|---|---|
+| `ConnectionStrings__DefaultConnection` | Postgres connection string |
+| `Cors__AllowedOrigins__0`, `__1`, … | Storefront/admin origins allowed by CORS |
+| `Seed__Admin__Email` / `Seed__Admin__Password` | Initial admin (optional — provision manually if omitted) |
+
+**Admin seeding is environment-aware** (see `Startup/DbInitializer.cs`):
+- **Development** seeds the dev admin automatically.
+- **Production** only seeds if credentials are supplied via env vars, and **refuses to
+  start** if the committed dev placeholder password (`ChangeMe_123!`) is used — so the
+  default can never ship to prod. If no admin credentials are configured in Production,
+  startup logs a warning and skips seeding (provision the first admin out-of-band).
 
 ## Store sections (Automotriz / Casa)
 

@@ -19,7 +19,8 @@ public class Repository<T>(AppDbContext context) : IRepository<T> where T : clas
         Expression<Func<T, bool>>? predicate,
         Expression<Func<T, TKey>> orderBy,
         int page,
-        int pageSize)
+        int pageSize,
+        bool descending = false)
     {
         IQueryable<T> query = _dbSet;
         if (predicate is not null)
@@ -28,8 +29,8 @@ public class Repository<T>(AppDbContext context) : IRepository<T> where T : clas
         }
 
         var total = await query.CountAsync();
-        var items = await query
-            .OrderBy(orderBy)
+        var ordered = descending ? query.OrderByDescending(orderBy) : query.OrderBy(orderBy);
+        var items = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();

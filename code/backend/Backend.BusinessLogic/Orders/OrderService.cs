@@ -1,3 +1,4 @@
+using Backend.BusinessLogic.Common;
 using Backend.BusinessLogic.Invoicing;
 using Backend.BusinessLogic.Payments;
 using Backend.BusinessLogic.Promotions;
@@ -23,6 +24,7 @@ public class OrderService(
     IInvoiceService invoiceService) : IOrderService
 {
     private const int MaxConcurrencyRetries = 5;
+    private const int MaxPageSize = 100;
 
     // Net-price working set built during checkout, before tax/discount are applied.
     private sealed record PricedLine(Guid VariantId, int Quantity, decimal UnitPrice, decimal IvaRate, decimal ImesiRate);
@@ -189,6 +191,21 @@ public class OrderService(
         orders.Update(order);
         await orders.SaveChangesAsync();
         return order;
+    }
+
+    public async Task<PagedResult<Order>> ListAllAsync(int page, int pageSize)
+    {
+        page = page < 1 ? 1 : page;
+        pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+
+        var (items, total) = await orders.GetPagedAsync<DateTime>(
+            predicate: null,
+            orderBy: o => o.PlacedAt,
+            page,
+            pageSize,
+            descending: true);
+
+        return new PagedResult<Order>(items, page, pageSize, total);
     }
 
     public async Task<Order> GetByIdAsync(Guid orderId)

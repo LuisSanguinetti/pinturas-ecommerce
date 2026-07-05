@@ -20,6 +20,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Promotion> Promotions => Set<Promotion>();
     public DbSet<Session> Sessions => Set<Session>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,6 +29,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Product>().HasIndex(p => p.Code).IsUnique();
         modelBuilder.Entity<Customer>().HasIndex(c => c.Email).IsUnique();
         modelBuilder.Entity<Section>().HasIndex(s => s.Slug).IsUnique();
+        modelBuilder.Entity<AuditLog>().HasIndex(a => a.Timestamp);
 
         // Section relationships. Deleting a section must not cascade-delete its
         // products/categories — those just become unassigned (SetNull).

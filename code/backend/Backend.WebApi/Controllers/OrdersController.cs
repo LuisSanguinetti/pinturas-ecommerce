@@ -28,6 +28,18 @@ public class OrdersController(IOrderService orderService) : ControllerBase
         return Ok(list.Select(ToResponse));
     }
 
+    // Admin: paginated list of all orders, newest first.
+    [HttpGet]
+    [ServiceFilter(typeof(AdminAuthFilter))]
+    public async Task<ActionResult<PagedResponse<OrderResponse>>> ListAll(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
+    {
+        var result = await orderService.ListAllAsync(page, pageSize);
+        return Ok(new PagedResponse<OrderResponse>(
+            result.Items.Select(ToResponse).ToList(), result.Page, result.PageSize, result.Total));
+    }
+
     [HttpGet("{orderId:guid}")]
     [AuthorizeSession]
     public async Task<ActionResult<OrderResponse>> GetById(Guid orderId)

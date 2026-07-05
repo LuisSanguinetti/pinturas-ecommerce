@@ -1,0 +1,73 @@
+<div class="toolbar">
+  <h1>Categories</h1>
+</div>
+
+<div class="row" style="align-items: flex-start">
+  <div class="panel" style="flex: 2">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Slug</th><th>Section</th><th>Parent</th><th style="width: 140px"></th></tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="5" class="muted">Loading…</td></tr>
+        } @else {
+        @for (c of categories(); track c.id) {
+          <tr>
+            <td>{{ c.name }}</td>
+            <td><span class="badge">{{ c.slug }}</span></td>
+            <td>{{ sectionName(c.sectionId) }}</td>
+            <td>{{ categoryName(c.parentCategoryId) }}</td>
+            <td class="actions">
+              <button class="secondary" (click)="edit(c)">Edit</button>
+              <button class="danger" (click)="remove(c)">Delete</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="muted">No categories yet.</td></tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <form class="panel" style="flex: 1; min-width: 260px" [formGroup]="form" (ngSubmit)="save()">
+    <h3>{{ editingId() ? 'Edit category' : 'New category' }}</h3>
+    <div class="field">
+      <label>Name</label>
+      <input formControlName="name" />
+      <app-field-error [control]="form.controls.name" />
+    </div>
+    <div class="field">
+      <label>Slug</label>
+      <input formControlName="slug" />
+      <app-field-error [control]="form.controls.slug" />
+    </div>
+    <div class="field">
+      <label>Section</label>
+      <select formControlName="sectionId">
+        <option value="">— none —</option>
+        @for (s of sections(); track s.id) {
+          <option [value]="s.id">{{ s.name }}</option>
+        }
+      </select>
+    </div>
+    <div class="field">
+      <label>Parent category</label>
+      <select formControlName="parentCategoryId">
+        <option value="">— none —</option>
+        @for (c of categories(); track c.id) {
+          @if (c.id !== editingId()) {
+            <option [value]="c.id">{{ c.name }}</option>
+          }
+        }
+      </select>
+    </div>
+    <div class="actions">
+      <button type="submit" [disabled]="saving()">{{ editingId() ? 'Update' : 'Create' }}</button>
+      @if (editingId()) {
+        <button type="button" class="secondary" (click)="cancel()">Cancel</button>
+      }
+    </div>
+  </form>
+</div>
