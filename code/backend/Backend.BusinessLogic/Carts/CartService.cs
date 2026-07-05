@@ -7,6 +7,7 @@ public class CartService(
     IRepository<Cart> carts,
     IRepository<CartItem> cartItems,
     IRepository<Variant> variants,
+    IRepository<Product> products,
     IRepository<Inventory> inventories) : ICartService
 {
     public async Task<CartView> GetOrCreateCartAsync(Guid? customerId, Guid? cartToken)
@@ -98,6 +99,40 @@ public class CartService(
         return await LoadViewAsync(cart);
     }
 
+    public async Task<CartView> AdoptAnonymousCartAsync(Guid customerId, Guid cartToken)
+    {
+        var customerCart = (await GetOrCreateCartAsync(customerId, null)).Cart;
+
+        var anonymous = (await carts.FindAsync(c => c.CustomerId == null && c.SessionToken == cartToken)).FirstOrDefault();
+        if (anonymous is null || anonymous.Id == customerCart.Id)
+        {
+            return await LoadViewAsync(customerCart);
+        }
+
+        var anonymousItems = await cartItems.FindAsync(ci => ci.CartId == anonymous.Id);
+        var customerItems = await cartItems.FindAsync(ci => ci.CartId == customerCart.Id);
+
+        foreach (var item in anonymousItems)
+        {
+            var match = customerItems.FirstOrDefault(ci => ci.VariantId == item.VariantId);
+            if (match is not null)
+            {
+                match.Quantity += item.Quantity;
+                cartItems.Update(match);
+                cartItems.Remove(item);
+            }
+            else
+            {
+                item.CartId = customerCart.Id;
+                cartItems.Update(item);
+            }
+        }
+
+        carts.Remove(anonymous);
+        await cartItems.SaveChangesAsync();
+        return await LoadViewAsync(customerCart);
+    }
+
     // Soft availability check at cart time. The authoritative reservation (with the
     // xmin concurrency guard) still happens at checkout in OrderService — this just
     // gives shoppers early feedback instead of failing only at the end.
@@ -127,9 +162,32 @@ public class CartService(
         return item;
     }
 
+    // Builds display-ready cart lines (product name, presentation label, unit price,
+    // image) so the storefront can render the cart without extra lookups.
     private async Task<CartView> LoadViewAsync(Cart cart)
     {
         var items = await cartItems.FindAsync(ci => ci.CartId == cart.Id);
-        return new CartView(cart, items);
+        var lines = new List<CartLine>(items.Count);
+
+        foreach (var item in items)
+        {
+            var variant = await variants.GetByIdAsync(item.VariantId);
+            var product = variant is not null ? await products.GetByIdAsync(variant.ProductId) : null;
+
+            var unitPrice = variant?.PriceOverride ?? product?.BasePrice ?? 0m;
+            var label = variant is not null ? $"{variant.Color} · {variant.SizeLiters} L" : string.Empty;
+
+            lines.Add(new CartLine(
+                item.Id,
+                item.VariantId,
+                variant?.ProductId ?? Guid.Empty,
+                product?.Name ?? "(producto)",
+                label,
+                unitPrice,
+                item.Quantity,
+                product?.ImageUrl));
+        }
+
+        return new CartView(cart, lines);
     }
 }

@@ -6,6 +6,14 @@ public record AddCartItemRequest(Guid VariantId, [Range(1, int.MaxValue)] int Qu
 
 public record UpdateCartItemRequest([Range(1, int.MaxValue)] int Quantity);
 
-public record CartItemResponse(Guid Id, Guid VariantId, int Quantity);
+public record CartItemResponse(
+    Guid Id,
+    Guid VariantId,
+    Guid ProductId,
+    string ProductName,
+    string VariantLabel,
+    decimal UnitPrice,
+    int Quantity,
+    string? ImageUrl);
 
 public record CartResponse(Guid Id, Guid CartToken, IReadOnlyList<CartItemResponse> Items);
