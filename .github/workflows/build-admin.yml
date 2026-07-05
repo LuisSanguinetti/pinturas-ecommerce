@@ -11,7 +11,7 @@ on:
 
 jobs:
   build:
-    name: Test and Build
+    name: Build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -29,8 +29,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Test
-        run: npm test -- --watch=false --browsers=ChromeHeadless
-
+      # The Angular build compiles all templates/TS, so it catches real breakage.
+      # No `ng test` step yet: there are no admin *.spec.ts files, and running the
+      # Karma browser runner with zero specs fails with TS18003. Re-add a Test step
+      # here once admin unit tests exist.
       - name: Build
         run: npm run build

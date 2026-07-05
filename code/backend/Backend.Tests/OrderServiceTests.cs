@@ -198,6 +198,29 @@ public class OrderServiceTests
     }
 
     [Fact]
+    public async Task ListAll_ReturnsOrdersNewestFirst_Paged()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        var product = await TestData.AddProductAsync(ctx, basePrice: 100m);
+        var service = CreateService(ctx);
+
+        for (var i = 0; i < 3; i++)
+        {
+            var variant = await TestData.AddVariantAsync(ctx, product.Id, stock: 10);
+            var customerId = Guid.NewGuid();
+            var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 1);
+            await service.CheckoutAsync(customerId, cart.Id);
+        }
+
+        var page = await service.ListAllAsync(1, 2);
+
+        Assert.Equal(3, page.Total);
+        Assert.Equal(2, page.Items.Count);
+        // Newest first.
+        Assert.True(page.Items[0].PlacedAt >= page.Items[1].PlacedAt);
+    }
+
+    [Fact]
     public async Task UpdateStatus_Shipped_FulfillsStock()
     {
         using var ctx = TestDbContextFactory.CreateContext();

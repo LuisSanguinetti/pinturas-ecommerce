@@ -1,0 +1,52 @@
+<div class="toolbar">
+  <h1>Products</h1>
+  <a routerLink="/products/new"><button>+ New product</button></a>
+</div>
+
+<div class="toolbar">
+  <div class="field" style="margin: 0; min-width: 220px">
+    <label>Filter by section</label>
+    <select (change)="onSectionChange($any($event.target).value)">
+      <option value="">All sections</option>
+      @for (s of sections(); track s.id) {
+        <option [value]="s.id">{{ s.name }}</option>
+      }
+    </select>
+  </div>
+</div>
+
+<table>
+  <thead>
+    <tr><th>Code</th><th>Name</th><th>Section</th><th>Brand</th><th>Base price</th><th style="width: 160px"></th></tr>
+  </thead>
+  <tbody>
+    @if (loading()) {
+      <tr><td colspan="6" class="muted">Loading…</td></tr>
+    } @else {
+    @for (p of products(); track p.id) {
+      <tr>
+        <td><span class="badge">{{ p.code }}</span></td>
+        <td>{{ p.name }}</td>
+        <td>{{ sectionName(p.sectionId) }}</td>
+        <td>{{ brandName(p.brandId) }}</td>
+        <td>{{ p.basePrice | number: '1.2-2' }}</td>
+        <td class="actions">
+          <a [routerLink]="['/products', p.id]"><button class="secondary">Edit</button></a>
+          <button class="danger" (click)="remove(p)">Delete</button>
+        </td>
+      </tr>
+    } @empty {
+      <tr><td colspan="6" class="muted">No products.</td></tr>
+    }
+    }
+  </tbody>
+</table>
+
+<div class="toolbar" style="margin-top: 1rem">
+  <span class="muted">{{ total() }} product(s)</span>
+  <div class="actions">
+    <button class="secondary" (click)="changePage(-1)" [disabled]="page() <= 1">Prev</button>
+    <span class="muted" style="padding: 0.5rem">Page {{ page() }} / {{ totalPages }}</span>
+    <button class="secondary" (click)="changePage(1)" [disabled]="page() >= totalPages">Next</button>
+  </div>
+</div>

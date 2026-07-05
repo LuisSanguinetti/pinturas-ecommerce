@@ -3,33 +3,33 @@ using System.ComponentModel.DataAnnotations;
 namespace Backend.WebApi.Contracts;
 
 public record SectionRequest(
-    [property: Required] string Name,
-    [property: Required] string Slug);
+    [Required] string Name,
+    [Required] string Slug);
 
 public record SectionResponse(Guid Id, string Name, string Slug);
 
 public record CategoryRequest(
-    [property: Required] string Name,
-    [property: Required] string Slug,
+    [Required] string Name,
+    [Required] string Slug,
     Guid? ParentCategoryId,
     Guid? SectionId);
 
 public record CategoryResponse(Guid Id, string Name, string Slug, Guid? ParentCategoryId, Guid? SectionId);
 
-public record BrandRequest([property: Required] string Name);
+public record BrandRequest([Required] string Name);
 
 public record BrandResponse(Guid Id, string Name);
 
 public record ProductRequest(
-    [property: Required] string Code,
-    [property: Required] string Name,
+    [Required] string Code,
+    [Required] string Name,
     string? Description,
     Guid? SectionId,
     Guid? CategoryId,
     Guid? BrandId,
-    [property: Range(0, double.MaxValue)] decimal BasePrice,
-    [property: Range(0, 1)] decimal IvaRate,
-    [property: Range(0, 1)] decimal ImesiRate,
+    [Range(0, double.MaxValue)] decimal BasePrice,
+    [Range(0, 1)] decimal IvaRate,
+    [Range(0, 1)] decimal ImesiRate,
     string? ImageUrl);
 
 public record ProductResponse(
@@ -46,11 +46,11 @@ public record ProductResponse(
     string? ImageUrl);
 
 public record VariantRequest(
-    [property: Required] string Sku,
-    [property: Required] string Color,
-    [property: Range(0, double.MaxValue)] decimal SizeLiters,
+    [Required] string Sku,
+    [Required] string Color,
+    [Range(0, double.MaxValue)] decimal SizeLiters,
     decimal? PriceOverride,
-    [property: Range(0, int.MaxValue)] int InitialStock = 0);
+    [Range(0, int.MaxValue)] int InitialStock = 0);
 
 public record VariantResponse(
     Guid Id,
@@ -60,7 +60,7 @@ public record VariantResponse(
     decimal SizeLiters,
     decimal? PriceOverride);
 
-public record SetStockRequest([property: Range(0, int.MaxValue)] int QuantityOnHand);
+public record SetStockRequest([Range(0, int.MaxValue)] int QuantityOnHand);
 
 public record InventoryResponse(Guid VariantId, int QuantityOnHand, int QuantityReserved);
 

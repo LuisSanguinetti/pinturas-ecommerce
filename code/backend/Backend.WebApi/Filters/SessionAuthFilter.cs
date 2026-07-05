@@ -13,6 +13,7 @@ namespace Backend.WebApi.Filters;
 public class SessionAuthFilter(ISessionService sessionService) : IAsyncAuthorizationFilter
 {
     public const string CustomerIdItemKey = "CustomerId";
+    public const string ActorEmailItemKey = "ActorEmail";
 
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
@@ -65,6 +66,8 @@ public class AdminAuthFilter(ISessionService sessionService, IRepository<Custome
         }
 
         context.HttpContext.Items[SessionAuthFilter.CustomerIdItemKey] = customerId.Value;
+        // Stashed so the audit filter can attribute the action to this admin.
+        context.HttpContext.Items[SessionAuthFilter.ActorEmailItemKey] = customer.Email;
     }
 }
 

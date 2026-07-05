@@ -4,9 +4,9 @@ using Backend.Domain.Enums;
 namespace Backend.WebApi.Contracts;
 
 public record PromotionRequest(
-    [property: Required] string Name,
+    [Required] string Name,
     DiscountType DiscountType,
-    [property: Range(0, double.MaxValue)] decimal Value,
+    [Range(0, double.MaxValue)] decimal Value,
     DateTime StartsAt,
     DateTime EndsAt);
 

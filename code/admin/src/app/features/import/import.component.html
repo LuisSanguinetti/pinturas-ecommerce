@@ -1,0 +1,49 @@
+<div class="toolbar">
+  <h1>Import products</h1>
+</div>
+
+<div class="panel" style="max-width: 640px">
+  <p class="muted">
+    Seed/reconcile the catalog from an MVD Factura export (CSV). Matches on product
+    <strong>code</strong>: inserts new, updates changed prices/tax, never duplicates.
+    Only invoicing fields are touched — categories, images and variants stay as authored here.
+  </p>
+  <p class="muted" style="font-size: 0.8rem">
+    Expected columns: <code>code,name,unitPrice,ivaRate,imesiRate</code>.
+    The real export format is unconfirmed — adjust if the sample differs.
+  </p>
+
+  <div class="field">
+    <label>CSV file</label>
+    <input type="file" accept=".csv,text/csv" (change)="onFile($event)" />
+  </div>
+
+  @if (error()) {
+    <p class="error">{{ error() }}</p>
+  }
+
+  <div class="actions">
+    <button class="secondary" (click)="run(true)" [disabled]="busy()">Dry run (preview)</button>
+    <button (click)="run(false)" [disabled]="busy()">Commit import</button>
+  </div>
+</div>
+
+@if (result(); as r) {
+  <div class="panel" style="margin-top: 1rem; max-width: 640px">
+    <h3>{{ r.dryRun ? 'Dry-run result (nothing saved)' : 'Import committed' }}</h3>
+    <p>
+      <span class="badge">{{ r.totalRows }} rows</span>
+      <span class="badge">Inserted {{ r.inserted }}</span>
+      <span class="badge">Updated {{ r.updated }}</span>
+      <span class="badge">Unchanged {{ r.unchanged }}</span>
+    </p>
+    <table>
+      <thead><tr><th>Code</th><th>Action</th></tr></thead>
+      <tbody>
+        @for (o of r.outcomes; track o.code) {
+          <tr><td><span class="badge">{{ o.code }}</span></td><td>{{ actionLabel(o.action) }}</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

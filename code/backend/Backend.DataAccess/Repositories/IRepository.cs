@@ -14,7 +14,8 @@ public interface IRepository<T> where T : class
         Expression<Func<T, bool>>? predicate,
         Expression<Func<T, TKey>> orderBy,
         int page,
-        int pageSize);
+        int pageSize,
+        bool descending = false);
 
     Task AddAsync(T entity);
     void Update(T entity);

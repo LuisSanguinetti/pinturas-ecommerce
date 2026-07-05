@@ -1,3 +1,4 @@
+using Backend.BusinessLogic.Auditing;
 using Backend.BusinessLogic.Auth;
 using Backend.BusinessLogic.Carts;
 using Backend.BusinessLogic.Catalog;
@@ -29,6 +30,17 @@ builder.Services.AddCors(options =>
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<GlobalExceptionFilter>();
+    options.Filters.Add<AuditActionFilter>();
+});
+
+// Per-request diagnostic logging (method, path, status, duration) — no headers or
+// bodies, so tokens/passwords are never logged. Goes to the console / host log viewer.
+builder.Services.AddHttpLogging(options =>
+{
+    options.LoggingFields = Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.RequestMethod
+        | Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.RequestPath
+        | Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.ResponseStatusCode
+        | Microsoft.AspNetCore.HttpLogging.HttpLoggingFields.Duration;
 });
 
 builder.Services.AddEndpointsApiExplorer();
@@ -53,8 +65,10 @@ builder.Services.AddScoped<IPromotionService, PromotionService>();
 builder.Services.AddScoped<IImageStorageService, NotConfiguredImageStorageService>();
 builder.Services.AddScoped<IProductImportParser, CsvProductImportParser>();
 builder.Services.AddScoped<IProductImporter, ProductImporter>();
+builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<SessionAuthFilter>();
 builder.Services.AddScoped<AdminAuthFilter>();
+builder.Services.AddScoped<AuditActionFilter>();
 
 builder.Services.AddHostedService<SessionCleanupService>();
 
@@ -66,6 +80,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseHttpLogging();
 app.UseHttpsRedirection();
 app.UseCors(CorsPolicy);
 app.MapControllers();

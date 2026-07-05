@@ -1,0 +1,53 @@
+<div class="toolbar">
+  <h1>Sections</h1>
+</div>
+
+<p class="muted">Top-level store split (e.g. Automotriz / Casa). Products and categories are organized per section.</p>
+
+<div class="row" style="align-items: flex-start">
+  <div class="panel" style="flex: 2">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Slug</th><th style="width: 140px"></th></tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          <tr><td colspan="3" class="muted">Loading…</td></tr>
+        } @else {
+        @for (s of sections(); track s.id) {
+          <tr>
+            <td>{{ s.name }}</td>
+            <td><span class="badge">{{ s.slug }}</span></td>
+            <td class="actions">
+              <button class="secondary" (click)="edit(s)">Edit</button>
+              <button class="danger" (click)="remove(s)">Delete</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="3" class="muted">No sections yet.</td></tr>
+        }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <form class="panel" style="flex: 1; min-width: 240px" [formGroup]="form" (ngSubmit)="save()">
+    <h3>{{ editingId() ? 'Edit section' : 'New section' }}</h3>
+    <div class="field">
+      <label>Name</label>
+      <input formControlName="name" />
+      <app-field-error [control]="form.controls.name" />
+    </div>
+    <div class="field">
+      <label>Slug</label>
+      <input formControlName="slug" placeholder="automotriz" />
+      <app-field-error [control]="form.controls.slug" />
+    </div>
+    <div class="actions">
+      <button type="submit" [disabled]="saving()">{{ editingId() ? 'Update' : 'Create' }}</button>
+      @if (editingId()) {
+        <button type="button" class="secondary" (click)="cancel()">Cancel</button>
+      }
+    </div>
+  </form>
+</div>
