@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { Cart } from '../lib/types';
+import type { Cart, CheckoutInfo } from '../lib/types';
 import { authApi, cartApi, orderApi } from '../lib/client-api';
 
 const CART_TOKEN_KEY = 'sf.cartToken';
@@ -25,7 +25,7 @@ interface StoreState {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, fullName: string) => Promise<void>;
   logout: () => void;
-  checkout: () => Promise<string>;
+  checkout: (info: CheckoutInfo) => Promise<string>;
 }
 
 const StoreContext = createContext<StoreState | null>(null);
@@ -132,14 +132,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     loadCart(null).catch(() => setCart(null));
   }, [loadCart]);
 
-  const checkout = useCallback(async () => {
-    if (!user || !cart) {
-      throw new Error('You must be signed in to check out.');
-    }
-    const order = await orderApi.checkout(user.token, cart.id);
-    await loadCart(user.token); // cart is now emptied
-    return order.id;
-  }, [user, cart, loadCart]);
+  const checkout = useCallback(
+    async (info: CheckoutInfo) => {
+      if (!user || !cart) {
+        throw new Error('Tenés que iniciar sesión para finalizar la compra.');
+      }
+      const order = await orderApi.checkout(user.token, cart.id, info);
+      await loadCart(user.token); // cart is now emptied
+      return order.id;
+    },
+    [user, cart, loadCart],
+  );
 
   const cartCount = useMemo(() => (cart?.items ?? []).reduce((n, i) => n + i.quantity, 0), [cart]);
 

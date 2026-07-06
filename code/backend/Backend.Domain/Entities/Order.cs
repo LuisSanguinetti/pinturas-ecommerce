@@ -23,6 +23,15 @@ public class Order
 
     public DateTime PlacedAt { get; set; }
 
+    // Fulfilment data captured at checkout. Nullable strings because legacy/test
+    // orders may predate these fields; checkout enforces phone (and address when
+    // DeliveryMethod is Delivery).
+    public DeliveryMethod DeliveryMethod { get; set; } = DeliveryMethod.Pickup;
+    public string? ContactPhone { get; set; }
+    public string? ShippingAddress { get; set; }
+    public string? ShippingCity { get; set; }
+    public string? Notes { get; set; }
+
     public Customer Customer { get; set; } = null!;
     public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();
     public Payment? Payment { get; set; }

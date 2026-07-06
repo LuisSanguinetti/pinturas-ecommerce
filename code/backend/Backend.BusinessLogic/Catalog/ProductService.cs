@@ -11,20 +11,37 @@ public class ProductService(
 {
     private const int MaxPageSize = 100;
 
-    public async Task<PagedResult<Product>> ListAsync(Guid? sectionId, Guid? categoryId, Guid? brandId, int page, int pageSize)
+    public async Task<PagedResult<ProductListing>> ListAsync(Guid? sectionId, Guid? categoryId, Guid? brandId, string? search, int page, int pageSize)
     {
         page = page < 1 ? 1 : page;
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
+        var searchLower = string.IsNullOrWhiteSpace(search) ? null : search.Trim().ToLower();
 
         var (items, total) = await products.GetPagedAsync(
             p => (sectionId == null || p.SectionId == sectionId) &&
                  (categoryId == null || p.CategoryId == categoryId) &&
-                 (brandId == null || p.BrandId == brandId),
+                 (brandId == null || p.BrandId == brandId) &&
+                 (searchLower == null || p.Name.ToLower().Contains(searchLower)),
             p => p.Code,
             page,
             pageSize);
 
-        return new PagedResult<Product>(items, page, pageSize, total);
+        // One extra query for the page's variants to compute the cheapest real price.
+        var productIds = items.Select(p => p.Id).ToList();
+        var pageVariants = await variants.FindAsync(v => productIds.Contains(v.ProductId));
+
+        var listings = items
+            .Select(p =>
+            {
+                var prices = pageVariants
+                    .Where(v => v.ProductId == p.Id)
+                    .Select(v => v.PriceOverride ?? p.BasePrice)
+                    .ToList();
+                return new ProductListing(p, prices.Count > 0 ? prices.Min() : p.BasePrice);
+            })
+            .ToList();
+
+        return new PagedResult<ProductListing>(listings, page, pageSize, total);
     }
 
     public async Task<Product> GetByIdAsync(Guid id)

@@ -3,9 +3,13 @@ using Backend.Domain.Entities;
 
 namespace Backend.BusinessLogic.Catalog;
 
+// List item enriched with the cheapest purchasable price (min over variants of
+// PriceOverride ?? BasePrice), so listings can show "desde $X" honestly.
+public record ProductListing(Product Product, decimal MinPrice);
+
 public interface IProductService
 {
-    Task<PagedResult<Product>> ListAsync(Guid? sectionId, Guid? categoryId, Guid? brandId, int page, int pageSize);
+    Task<PagedResult<ProductListing>> ListAsync(Guid? sectionId, Guid? categoryId, Guid? brandId, string? search, int page, int pageSize);
     Task<Product> GetByIdAsync(Guid id);
     Task<Product> CreateAsync(string code, string name, string? description, Guid? sectionId, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl);
     Task<Product> UpdateAsync(Guid id, string name, string? description, Guid? sectionId, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl);

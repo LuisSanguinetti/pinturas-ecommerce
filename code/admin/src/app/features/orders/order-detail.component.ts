@@ -3,7 +3,14 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { OrderService } from '../../core/services/order.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { Order, OrderItem, OrderStatus, ORDER_STATUS_LABELS } from '../../core/models/order.models';
+import {
+  DeliveryMethod,
+  DELIVERY_METHOD_LABELS,
+  Order,
+  OrderItem,
+  OrderStatus,
+  ORDER_STATUS_LABELS,
+} from '../../core/models/order.models';
 
 @Component({
   selector: 'app-order-detail',
@@ -49,6 +56,10 @@ export class OrderDetailComponent implements OnInit {
 
   statusLabel(status: OrderStatus): string {
     return this.labels[status];
+  }
+
+  deliveryLabel(method: DeliveryMethod): string {
+    return DELIVERY_METHOD_LABELS[method] ?? String(method);
   }
 
   confirmPayment(approved: boolean): void {

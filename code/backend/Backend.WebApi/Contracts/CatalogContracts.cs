@@ -43,7 +43,9 @@ public record ProductResponse(
     decimal BasePrice,
     decimal IvaRate,
     decimal ImesiRate,
-    string? ImageUrl);
+    string? ImageUrl,
+    // Cheapest purchasable price across variants; only populated on list responses.
+    decimal? MinPrice = null);
 
 public record VariantRequest(
     [Required] string Sku,

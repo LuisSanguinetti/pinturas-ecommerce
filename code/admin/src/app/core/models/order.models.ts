@@ -23,6 +23,16 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   [OrderStatus.Refunded]: 'Refunded',
 };
 
+export enum DeliveryMethod {
+  Pickup = 0,
+  Delivery = 1,
+}
+
+export const DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {
+  [DeliveryMethod.Pickup]: 'Pickup at store',
+  [DeliveryMethod.Delivery]: 'Home delivery',
+};
+
 export interface Order {
   id: string;
   customerId: string;
@@ -32,6 +42,11 @@ export interface Order {
   taxTotal: number;
   total: number;
   placedAt: string;
+  deliveryMethod: DeliveryMethod;
+  contactPhone: string | null;
+  shippingAddress: string | null;
+  shippingCity: string | null;
+  notes: string | null;
 }
 
 export interface OrderItem {

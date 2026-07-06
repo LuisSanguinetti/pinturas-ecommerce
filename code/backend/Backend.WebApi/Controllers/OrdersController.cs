@@ -15,7 +15,9 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     public async Task<ActionResult<OrderResponse>> Checkout(CheckoutRequest request)
     {
         var customerId = GetCustomerId();
-        var order = await orderService.CheckoutAsync(customerId, request.CartId);
+        var info = new CheckoutInfo(
+            request.DeliveryMethod, request.ContactPhone, request.ShippingAddress, request.ShippingCity, request.Notes);
+        var order = await orderService.CheckoutAsync(customerId, request.CartId, info);
         return CreatedAtAction(nameof(GetById), new { orderId = order.Id }, ToResponse(order));
     }
 
@@ -84,5 +86,6 @@ public class OrdersController(IOrderService orderService) : ControllerBase
     private Guid GetCustomerId() => (Guid)HttpContext.Items[SessionAuthFilter.CustomerIdItemKey]!;
 
     private static OrderResponse ToResponse(Order order)
-        => new(order.Id, order.CustomerId, order.Status, order.Subtotal, order.Discount, order.TaxTotal, order.Total, order.PlacedAt);
+        => new(order.Id, order.CustomerId, order.Status, order.Subtotal, order.Discount, order.TaxTotal, order.Total,
+            order.PlacedAt, order.DeliveryMethod, order.ContactPhone, order.ShippingAddress, order.ShippingCity, order.Notes);
 }

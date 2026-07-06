@@ -71,6 +71,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .Property(o => o.Status)
             .HasConversion<int>();
 
+        modelBuilder.Entity<Order>()
+            .Property(o => o.DeliveryMethod)
+            .HasConversion<int>();
+
         modelBuilder.Entity<Payment>()
             .Property(p => p.Status)
             .HasConversion<int>();

@@ -24,6 +24,10 @@ jobs:
       - name: Restore
         run: dotnet restore code/backend/Backend.sln
 
+      # CLAUDE.md convention: dotnet format is the formatter — enforce it.
+      - name: Format check
+        run: dotnet format code/backend/Backend.sln --no-restore --verify-no-changes
+
       - name: Build
         run: dotnet build code/backend/Backend.sln --no-restore --configuration Release
 

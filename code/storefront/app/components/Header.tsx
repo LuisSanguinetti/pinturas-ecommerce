@@ -21,17 +21,28 @@ export function Header({ sections }: { sections: { name: string; slug: string }[
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-4 text-sm">
+        <form action="/search" className="ml-auto hidden sm:block">
+          <input
+            type="search"
+            name="q"
+            placeholder="Buscar productos…"
+            className="w-44 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm"
+          />
+        </form>
+
+        <div className="flex items-center gap-4 text-sm">
           {user ? (
             <>
-              <span className="hidden text-zinc-500 sm:inline">Hi, {user.fullName || user.email}</span>
+              <Link href="/account/orders" className="text-zinc-600 hover:text-zinc-900">
+                Mis pedidos
+              </Link>
               <button onClick={logout} className="text-zinc-600 hover:text-zinc-900">
-                Log out
+                Salir
               </button>
             </>
           ) : (
             <Link href="/account/login" className="text-zinc-600 hover:text-zinc-900">
-              Sign in
+              Ingresar
             </Link>
           )}
           <Link

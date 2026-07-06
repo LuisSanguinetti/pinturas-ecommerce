@@ -21,7 +21,8 @@ public class OrderService(
     IRepository<Payment> payments,
     IPromotionService promotionService,
     IPaymentGatewayService paymentGateway,
-    IInvoiceService invoiceService) : IOrderService
+    IInvoiceService invoiceService,
+    IUnitOfWork unitOfWork) : IOrderService
 {
     private const int MaxConcurrencyRetries = 5;
     private const int MaxPageSize = 100;
@@ -29,8 +30,18 @@ public class OrderService(
     // Net-price working set built during checkout, before tax/discount are applied.
     private sealed record PricedLine(Guid VariantId, int Quantity, decimal UnitPrice, decimal IvaRate, decimal ImesiRate);
 
-    public async Task<Order> CheckoutAsync(Guid customerId, Guid cartId)
+    public async Task<Order> CheckoutAsync(Guid customerId, Guid cartId, CheckoutInfo info)
     {
+        if (string.IsNullOrWhiteSpace(info.ContactPhone))
+        {
+            throw new ArgumentException("A contact phone is required to place an order.");
+        }
+
+        if (info.DeliveryMethod == DeliveryMethod.Delivery && string.IsNullOrWhiteSpace(info.ShippingAddress))
+        {
+            throw new ArgumentException("A shipping address is required for delivery orders.");
+        }
+
         var cart = await carts.GetByIdAsync(cartId) ?? throw new KeyNotFoundException($"Cart '{cartId}' not found.");
         if (cart.CustomerId != customerId)
         {
@@ -43,28 +54,59 @@ public class OrderService(
             throw new InvalidOperationException("Cannot check out an empty cart.");
         }
 
+        // Everything below runs atomically: on relational providers the unit of work
+        // wraps it in a DB transaction, and the explicit compensation in the catch
+        // covers providers without transactions (and doubles as belt-and-braces).
+        Order? placed = null;
+        await unitOfWork.ExecuteAsync(async () => placed = await PlaceOrderAsync(customerId, items, info));
+        return placed!;
+    }
+
+    private async Task<Order> PlaceOrderAsync(Guid customerId, IReadOnlyList<CartItem> items, CheckoutInfo info)
+    {
         var order = new Order
         {
             Id = Guid.NewGuid(),
             CustomerId = customerId,
             Status = OrderStatus.Pending,
             PlacedAt = DateTime.UtcNow,
+            DeliveryMethod = info.DeliveryMethod,
+            ContactPhone = info.ContactPhone.Trim(),
+            ShippingAddress = info.ShippingAddress?.Trim(),
+            ShippingCity = info.ShippingCity?.Trim(),
+            Notes = info.Notes?.Trim(),
         };
 
         var lines = new List<PricedLine>();
+        // Reservations already committed, so they can be compensated if a later
+        // line fails — otherwise a mid-loop failure would leak reserved stock.
+        var reserved = new List<(Guid VariantId, int Quantity)>();
 
-        foreach (var item in items)
+        try
         {
-            var variant = await variants.GetByIdAsync(item.VariantId)
-                ?? throw new KeyNotFoundException($"Variant '{item.VariantId}' not found.");
+            foreach (var item in items)
+            {
+                var variant = await variants.GetByIdAsync(item.VariantId)
+                    ?? throw new KeyNotFoundException($"Variant '{item.VariantId}' not found.");
 
-            await ReserveStockAsync(item.VariantId, item.Quantity);
+                await ReserveStockAsync(item.VariantId, item.Quantity);
+                reserved.Add((item.VariantId, item.Quantity));
 
-            var product = await products.GetByIdAsync(variant.ProductId)
-                ?? throw new KeyNotFoundException($"Product '{variant.ProductId}' not found.");
-            var unitPrice = variant.PriceOverride ?? product.BasePrice;
+                var product = await products.GetByIdAsync(variant.ProductId)
+                    ?? throw new KeyNotFoundException($"Product '{variant.ProductId}' not found.");
+                var unitPrice = variant.PriceOverride ?? product.BasePrice;
 
-            lines.Add(new PricedLine(item.VariantId, item.Quantity, unitPrice, product.IvaRate, product.ImesiRate));
+                lines.Add(new PricedLine(item.VariantId, item.Quantity, unitPrice, product.IvaRate, product.ImesiRate));
+            }
+        }
+        catch
+        {
+            foreach (var (variantId, quantity) in reserved)
+            {
+                await ReleaseStockAsync(variantId, quantity);
+            }
+
+            throw;
         }
 
         // --- Pricing ---
@@ -191,6 +233,32 @@ public class OrderService(
         orders.Update(order);
         await orders.SaveChangesAsync();
         return order;
+    }
+
+    public async Task<int> CancelStalePaymentPendingAsync(TimeSpan olderThan)
+    {
+        var cutoff = DateTime.UtcNow - olderThan;
+        var stale = await orders.FindAsync(o => o.Status == OrderStatus.PaymentPending && o.PlacedAt < cutoff);
+
+        foreach (var order in stale)
+        {
+            var items = await orderItems.FindAsync(oi => oi.OrderId == order.Id);
+
+            OrderStateMachine.Transition(order, OrderStatus.Cancelled);
+            foreach (var item in items)
+            {
+                await ReleaseStockAsync(item.VariantId, item.Quantity);
+            }
+
+            orders.Update(order);
+        }
+
+        if (stale.Count > 0)
+        {
+            await orders.SaveChangesAsync();
+        }
+
+        return stale.Count;
     }
 
     public async Task<PagedResult<Order>> ListAllAsync(int page, int pageSize)

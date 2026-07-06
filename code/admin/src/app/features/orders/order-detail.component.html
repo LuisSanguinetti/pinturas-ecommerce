@@ -23,6 +23,19 @@
   </div>
 
   <div class="panel" style="margin-top: 1rem">
+    <h3>Fulfilment</h3>
+    <div class="row">
+      <div class="field"><label>Method</label><div><span class="badge">{{ deliveryLabel(o.deliveryMethod) }}</span></div></div>
+      <div class="field"><label>Phone</label><div>{{ o.contactPhone ?? '—' }}</div></div>
+      <div class="field"><label>Address</label><div>{{ o.shippingAddress ?? '—' }}</div></div>
+      <div class="field"><label>City</label><div>{{ o.shippingCity ?? '—' }}</div></div>
+    </div>
+    @if (o.notes) {
+      <p class="muted">Notes: {{ o.notes }}</p>
+    }
+  </div>
+
+  <div class="panel" style="margin-top: 1rem">
     <h3>Items</h3>
     <table>
       <thead><tr><th>Variant</th><th>Qty</th><th>Unit price</th></tr></thead>

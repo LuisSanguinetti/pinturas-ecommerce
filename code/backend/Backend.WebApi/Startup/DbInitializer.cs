@@ -48,6 +48,9 @@ public static class DbInitializer
             return;
         }
 
+        // Keep in sync with AuthService's email normalization (lowercased storage).
+        email = email.Trim().ToLowerInvariant();
+
         // Fail fast: never let the committed dev placeholder become a real admin in a
         // non-Development environment.
         if (!app.Environment.IsDevelopment() && password == PlaceholderPassword)

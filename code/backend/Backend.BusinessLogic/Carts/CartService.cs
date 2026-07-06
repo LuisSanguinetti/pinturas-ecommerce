@@ -30,6 +30,7 @@ public class CartService(
                 Id = Guid.NewGuid(),
                 CustomerId = customerId,
                 SessionToken = cartToken ?? Guid.NewGuid(),
+                CreatedAt = DateTime.UtcNow,
             };
             await carts.AddAsync(cart);
             await carts.SaveChangesAsync();
@@ -131,6 +132,30 @@ public class CartService(
         carts.Remove(anonymous);
         await cartItems.SaveChangesAsync();
         return await LoadViewAsync(customerCart);
+    }
+
+    public async Task<int> PurgeStaleAnonymousCartsAsync(TimeSpan olderThan)
+    {
+        var cutoff = DateTime.UtcNow - olderThan;
+        var stale = await carts.FindAsync(c => c.CustomerId == null && c.CreatedAt < cutoff);
+
+        foreach (var cart in stale)
+        {
+            var items = await cartItems.FindAsync(ci => ci.CartId == cart.Id);
+            foreach (var item in items)
+            {
+                cartItems.Remove(item);
+            }
+
+            carts.Remove(cart);
+        }
+
+        if (stale.Count > 0)
+        {
+            await carts.SaveChangesAsync();
+        }
+
+        return stale.Count;
     }
 
     // Soft availability check at cart time. The authoritative reservation (with the

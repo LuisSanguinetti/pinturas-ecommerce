@@ -1,7 +1,7 @@
 'use client';
 
 import { API_BASE_URL } from './api';
-import type { AuthResponse, Cart, Order } from './types';
+import type { AuthResponse, Cart, CheckoutInfo, Order } from './types';
 
 async function call<T>(path: string, init: RequestInit & { headers?: Record<string, string> } = {}): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
@@ -63,10 +63,13 @@ export const authApi = {
 };
 
 export const orderApi = {
-  checkout: (session: string, cartId: string) =>
+  checkout: (session: string, cartId: string, info: CheckoutInfo) =>
     call<Order>('/orders/checkout', {
       method: 'POST',
       headers: { 'X-Session-Token': session },
-      body: JSON.stringify({ cartId }),
+      body: JSON.stringify({ cartId, ...info }),
     }),
+
+  mine: (session: string) =>
+    call<Order[]>('/orders/mine', { headers: { 'X-Session-Token': session } }),
 };

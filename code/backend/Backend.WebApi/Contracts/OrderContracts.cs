@@ -1,8 +1,15 @@
+using System.ComponentModel.DataAnnotations;
 using Backend.Domain.Enums;
 
 namespace Backend.WebApi.Contracts;
 
-public record CheckoutRequest(Guid CartId);
+public record CheckoutRequest(
+    Guid CartId,
+    DeliveryMethod DeliveryMethod,
+    [Required] string ContactPhone,
+    string? ShippingAddress,
+    string? ShippingCity,
+    string? Notes);
 
 public record ConfirmPaymentRequest(bool Approved);
 
@@ -18,4 +25,9 @@ public record OrderResponse(
     decimal Discount,
     decimal TaxTotal,
     decimal Total,
-    DateTime PlacedAt);
+    DateTime PlacedAt,
+    DeliveryMethod DeliveryMethod,
+    string? ContactPhone,
+    string? ShippingAddress,
+    string? ShippingCity,
+    string? Notes);
