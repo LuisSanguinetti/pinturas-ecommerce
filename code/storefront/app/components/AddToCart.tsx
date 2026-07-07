@@ -9,7 +9,10 @@ import { useStore } from '../providers/StoreProvider';
 export function AddToCart({ product, variants }: { product: Product; variants: Variant[] }) {
   const { addToCart } = useStore();
   const router = useRouter();
-  const [variantId, setVariantId] = useState(variants[0]?.id ?? '');
+  // Default to the first variant that's actually purchasable.
+  const [variantId, setVariantId] = useState(
+    (variants.find((v) => v.inStock !== false) ?? variants[0])?.id ?? '',
+  );
   const [quantity, setQuantity] = useState(1);
   const [status, setStatus] = useState<'idle' | 'adding' | 'added' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -20,6 +23,7 @@ export function AddToCart({ product, variants }: { product: Product; variants: V
 
   const selected = variants.find((v) => v.id === variantId) ?? variants[0];
   const price = selected.priceOverride ?? product.basePrice;
+  const outOfStock = selected.inStock === false;
 
   async function add() {
     setStatus('adding');
@@ -47,7 +51,7 @@ export function AddToCart({ product, variants }: { product: Product; variants: V
         >
           {variants.map((v) => (
             <option key={v.id} value={v.id}>
-              {v.color} · {v.sizeLiters} L ({v.sku})
+              {v.color} · {v.sizeLiters} L ({v.sku}){v.inStock === false ? ' — sin stock' : ''}
             </option>
           ))}
         </select>
@@ -66,12 +70,16 @@ export function AddToCart({ product, variants }: { product: Product; variants: V
         </div>
         <button
           onClick={add}
-          disabled={status === 'adding'}
+          disabled={status === 'adding' || outOfStock}
           className="rounded-md bg-blue-600 px-6 py-2.5 font-medium text-white hover:bg-blue-700 disabled:opacity-50"
         >
-          {status === 'adding' ? 'Agregando…' : 'Agregar al carrito'}
+          {outOfStock ? 'Sin stock' : status === 'adding' ? 'Agregando…' : 'Agregar al carrito'}
         </button>
       </div>
+
+      {outOfStock && (
+        <p className="text-sm text-zinc-500">Esta presentación está agotada — elegí otra si hay disponibles.</p>
+      )}
 
       {status === 'added' && (
         <button onClick={() => router.push('/cart')} className="text-sm font-medium text-green-700">

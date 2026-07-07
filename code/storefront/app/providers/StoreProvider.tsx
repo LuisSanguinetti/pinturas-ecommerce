@@ -25,7 +25,7 @@ interface StoreState {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, fullName: string) => Promise<void>;
   logout: () => void;
-  checkout: (info: CheckoutInfo) => Promise<string>;
+  checkout: (info: CheckoutInfo) => Promise<{ orderId: string; paymentUrl: string | null }>;
 }
 
 const StoreContext = createContext<StoreState | null>(null);
@@ -127,10 +127,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
+    // Best-effort server-side revocation so the token stops working immediately.
+    if (user) {
+      authApi.logout(user.token).catch(() => {});
+    }
     localStorage.removeItem(SESSION_KEY);
     setUser(null);
     loadCart(null).catch(() => setCart(null));
-  }, [loadCart]);
+  }, [user, loadCart]);
 
   const checkout = useCallback(
     async (info: CheckoutInfo) => {
@@ -139,7 +143,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       const order = await orderApi.checkout(user.token, cart.id, info);
       await loadCart(user.token); // cart is now emptied
-      return order.id;
+      return { orderId: order.id, paymentUrl: order.paymentUrl ?? null };
     },
     [user, cart, loadCart],
   );

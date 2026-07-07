@@ -30,7 +30,7 @@ public class OrderService(
     // Net-price working set built during checkout, before tax/discount are applied.
     private sealed record PricedLine(Guid VariantId, int Quantity, decimal UnitPrice, decimal IvaRate, decimal ImesiRate);
 
-    public async Task<Order> CheckoutAsync(Guid customerId, Guid cartId, CheckoutInfo info)
+    public async Task<CheckoutResult> CheckoutAsync(Guid customerId, Guid cartId, CheckoutInfo info)
     {
         if (string.IsNullOrWhiteSpace(info.ContactPhone))
         {
@@ -57,12 +57,12 @@ public class OrderService(
         // Everything below runs atomically: on relational providers the unit of work
         // wraps it in a DB transaction, and the explicit compensation in the catch
         // covers providers without transactions (and doubles as belt-and-braces).
-        Order? placed = null;
+        CheckoutResult? placed = null;
         await unitOfWork.ExecuteAsync(async () => placed = await PlaceOrderAsync(customerId, items, info));
         return placed!;
     }
 
-    private async Task<Order> PlaceOrderAsync(Guid customerId, IReadOnlyList<CartItem> items, CheckoutInfo info)
+    private async Task<CheckoutResult> PlaceOrderAsync(Guid customerId, IReadOnlyList<CartItem> items, CheckoutInfo info)
     {
         var order = new Order
         {
@@ -161,12 +161,13 @@ public class OrderService(
             OrderId = order.Id,
             Provider = initiation.Provider,
             ProviderReference = initiation.ProviderReference,
+            CheckoutUrl = initiation.CheckoutUrl,
             Status = PaymentStatus.Pending,
             Amount = order.Total,
         });
         await payments.SaveChangesAsync();
 
-        return order;
+        return new CheckoutResult(order, initiation.CheckoutUrl);
     }
 
     public async Task<Order> ConfirmPaymentAsync(Guid orderId, bool approved)
@@ -250,6 +251,14 @@ public class OrderService(
                 await ReleaseStockAsync(item.VariantId, item.Quantity);
             }
 
+            // Keep the payment record consistent with the cancelled order.
+            var payment = (await payments.FindAsync(p => p.OrderId == order.Id)).FirstOrDefault();
+            if (payment is not null && payment.Status == PaymentStatus.Pending)
+            {
+                payment.Status = PaymentStatus.Rejected;
+                payments.Update(payment);
+            }
+
             orders.Update(order);
         }
 
@@ -261,13 +270,13 @@ public class OrderService(
         return stale.Count;
     }
 
-    public async Task<PagedResult<Order>> ListAllAsync(int page, int pageSize)
+    public async Task<PagedResult<Order>> ListAllAsync(int page, int pageSize, OrderStatus? status = null)
     {
         page = page < 1 ? 1 : page;
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
         var (items, total) = await orders.GetPagedAsync<DateTime>(
-            predicate: null,
+            predicate: status == null ? null : o => o.Status == status,
             orderBy: o => o.PlacedAt,
             page,
             pageSize,

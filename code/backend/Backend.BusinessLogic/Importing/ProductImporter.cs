@@ -11,12 +11,19 @@ public class ProductImporter(
     IEnumerable<IProductImportParser> parsers,
     IRepository<Product> products) : IProductImporter
 {
+    // Generous ceiling for a paint catalog; guards memory against runaway files.
+    private const int MaxRows = 20_000;
+
     public async Task<ImportResult> ImportAsync(string format, Stream content, bool dryRun)
     {
         var parser = parsers.FirstOrDefault(p => p.Format.Equals(format, StringComparison.OrdinalIgnoreCase))
             ?? throw new ArgumentException($"No importer is registered for format '{format}'.");
 
         var records = await parser.ParseAsync(content);
+        if (records.Count > MaxRows)
+        {
+            throw new ArgumentException($"Import file has {records.Count} rows — the maximum is {MaxRows}.");
+        }
 
         var duplicateCode = records
             .GroupBy(r => r.Code, StringComparer.OrdinalIgnoreCase)
@@ -31,9 +38,14 @@ public class ProductImporter(
         var updated = 0;
         var unchanged = 0;
 
+        // One query for the whole file instead of one per row.
+        var codes = records.Select(r => r.Code).ToList();
+        var existingByCode = (await products.FindAsync(p => codes.Contains(p.Code)))
+            .ToDictionary(p => p.Code);
+
         foreach (var record in records)
         {
-            var existing = (await products.FindAsync(p => p.Code == record.Code)).FirstOrDefault();
+            var existing = existingByCode.GetValueOrDefault(record.Code);
 
             if (existing is null)
             {

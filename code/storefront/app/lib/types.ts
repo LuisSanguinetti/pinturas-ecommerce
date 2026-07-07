@@ -42,6 +42,8 @@ export interface Variant {
   color: string;
   sizeLiters: number;
   priceOverride: number | null;
+  // Availability flag; present on the variants list endpoint.
+  inStock?: boolean | null;
 }
 
 export interface Paged<T> {
@@ -103,6 +105,9 @@ export interface Order {
   shippingAddress: string | null;
   shippingCity: string | null;
   notes: string | null;
+  // Hosted-checkout redirect; only on the checkout response, null until a real
+  // payment provider is configured.
+  paymentUrl?: string | null;
 }
 
 export const ORDER_STATUS_LABELS: Record<number, string> = {

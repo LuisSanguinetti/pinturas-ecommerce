@@ -56,7 +56,8 @@ public class ProductsController(IProductService productService) : ControllerBase
 
     [HttpGet("{productId:guid}/variants")]
     public async Task<ActionResult<IReadOnlyList<VariantResponse>>> ListVariants(Guid productId)
-        => Ok((await productService.ListVariantsAsync(productId)).Select(ToResponse));
+        => Ok((await productService.ListVariantsAsync(productId))
+            .Select(l => ToResponse(l.Variant) with { InStock = l.InStock }));
 
     [HttpPost("{productId:guid}/variants")]
     [ServiceFilter(typeof(AdminAuthFilter))]

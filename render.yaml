@@ -1,0 +1,75 @@
+# Render deployment blueprint (São Paulo region — closest to Uruguay).
+# Documents the 3 services + managed Postgres and every required env var.
+# ⚠️ Set secret values (seed admin password) in the Render dashboard, never here.
+# ⚠️ Remember: configure account-level SPENDING LIMITS at subscribe time (see README).
+
+databases:
+  - name: pinturas-db
+    plan: basic-256mb
+    region: oregon # ← change to 'sao-paulo' if available on your plan; do NOT use US/EU for prod
+    databaseName: pinturas
+    user: pinturas
+
+services:
+  # .NET 8 API (Docker)
+  - type: web
+    name: pinturas-api
+    runtime: docker
+    region: oregon # ← sao-paulo
+    plan: starter
+    rootDir: code/backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__DefaultConnection
+        fromDatabase:
+          name: pinturas-db
+          property: connectionString
+      - key: Cors__AllowedOrigins__0
+        value: https://pinturas-storefront.onrender.com # ← real storefront domain
+      - key: Cors__AllowedOrigins__1
+        value: https://pinturas-admin.onrender.com # ← real admin domain
+      - key: Seed__Admin__Email
+        sync: false # set in dashboard
+      - key: Seed__Admin__Password
+        sync: false # set in dashboard — placeholder value is refused at boot
+
+  # Next.js storefront (Node, SSR)
+  - type: web
+    name: pinturas-storefront
+    runtime: node
+    region: oregon # ← sao-paulo
+    plan: starter
+    rootDir: code/storefront
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    envVars:
+      - key: NEXT_PUBLIC_API_BASE_URL
+        value: https://pinturas-api.onrender.com/api
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://pinturas-storefront.onrender.com
+
+  # Angular admin (static site)
+  - type: web
+    name: pinturas-admin
+    runtime: static
+    rootDir: code/admin
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist/admin/browser
+    routes:
+      - type: rewrite # SPA fallback
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+# Note: the admin's API base URL is compiled in (src/environments) — point it at
+# the prod API before building, or introduce an environment.production.ts.

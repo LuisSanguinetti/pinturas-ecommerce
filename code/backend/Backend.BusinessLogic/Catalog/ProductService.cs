@@ -1,6 +1,7 @@
 using Backend.BusinessLogic.Common;
 using Backend.DataAccess.Repositories;
 using Backend.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace Backend.BusinessLogic.Catalog;
 
@@ -71,9 +72,22 @@ public class ProductService(
         };
 
         await products.AddAsync(product);
-        await products.SaveChangesAsync();
+        try
+        {
+            await products.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            // Concurrent create raced past the pre-check; surface the same 409.
+            throw new InvalidOperationException($"A product with code '{code}' already exists.");
+        }
+
         return product;
     }
+
+    // Postgres unique-index violation (SQLSTATE 23505).
+    private static bool IsUniqueViolation(DbUpdateException ex)
+        => ex.InnerException is Npgsql.PostgresException { SqlState: "23505" };
 
     public async Task<Product> UpdateAsync(Guid id, string name, string? description, Guid? sectionId, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl)
     {
@@ -100,8 +114,21 @@ public class ProductService(
         await products.SaveChangesAsync();
     }
 
-    public async Task<IReadOnlyList<Variant>> ListVariantsAsync(Guid productId)
-        => await variants.FindAsync(v => v.ProductId == productId);
+    public async Task<IReadOnlyList<VariantListing>> ListVariantsAsync(Guid productId)
+    {
+        var productVariants = await variants.FindAsync(v => v.ProductId == productId);
+        var variantIds = productVariants.Select(v => v.Id).ToList();
+        var stocks = await inventories.FindAsync(i => variantIds.Contains(i.VariantId));
+
+        return productVariants
+            .Select(v =>
+            {
+                var inventory = stocks.FirstOrDefault(i => i.VariantId == v.Id);
+                var inStock = inventory is not null && inventory.QuantityOnHand - inventory.QuantityReserved > 0;
+                return new VariantListing(v, inStock);
+            })
+            .ToList();
+    }
 
     public async Task<Variant> AddVariantAsync(Guid productId, string sku, string color, decimal sizeLiters, decimal? priceOverride, int initialStock)
     {
@@ -159,6 +186,14 @@ public class ProductService(
     {
         var inventory = (await inventories.FindAsync(i => i.VariantId == variantId)).FirstOrDefault()
             ?? throw new KeyNotFoundException($"Inventory for variant '{variantId}' not found.");
+
+        // Never allow on-hand below what's already reserved by pending orders —
+        // available stock would go negative and wedge cart/checkout math.
+        if (quantityOnHand < inventory.QuantityReserved)
+        {
+            throw new InvalidOperationException(
+                $"Cannot set stock to {quantityOnHand}: {inventory.QuantityReserved} unit(s) are reserved by pending orders.");
+        }
 
         inventory.QuantityOnHand = quantityOnHand;
         inventories.Update(inventory);

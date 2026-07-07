@@ -28,6 +28,11 @@ public class PromotionsController(IPromotionService promotionService) : Controll
     [ServiceFilter(typeof(AdminAuthFilter))]
     public async Task<ActionResult<PromotionResponse>> Create(PromotionRequest request)
     {
+        if (!Enum.IsDefined(request.DiscountType))
+        {
+            return BadRequest($"'{(int)request.DiscountType}' is not a valid discount type.");
+        }
+
         var promotion = await promotionService.CreateAsync(
             request.Name, request.DiscountType, request.Value, request.StartsAt, request.EndsAt);
         return CreatedAtAction(nameof(GetById), new { id = promotion.Id }, ToResponse(promotion));
@@ -36,8 +41,15 @@ public class PromotionsController(IPromotionService promotionService) : Controll
     [HttpPut("{id:guid}")]
     [ServiceFilter(typeof(AdminAuthFilter))]
     public async Task<ActionResult<PromotionResponse>> Update(Guid id, PromotionRequest request)
-        => Ok(ToResponse(await promotionService.UpdateAsync(
+    {
+        if (!Enum.IsDefined(request.DiscountType))
+        {
+            return BadRequest($"'{(int)request.DiscountType}' is not a valid discount type.");
+        }
+
+        return Ok(ToResponse(await promotionService.UpdateAsync(
             id, request.Name, request.DiscountType, request.Value, request.StartsAt, request.EndsAt)));
+    }
 
     [HttpDelete("{id:guid}")]
     [ServiceFilter(typeof(AdminAuthFilter))]

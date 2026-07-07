@@ -61,7 +61,7 @@ public class AdminAuthFilter(ISessionService sessionService, IRepository<Custome
         var customer = await customers.GetByIdAsync(customerId.Value);
         if (customer is null || customer.Role != CustomerRole.Admin)
         {
-            context.Result = new ForbidResult();
+            context.Result = new StatusCodeResult(StatusCodes.Status403Forbidden);
             return;
         }
 

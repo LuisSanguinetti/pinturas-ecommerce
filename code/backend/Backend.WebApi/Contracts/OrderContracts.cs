@@ -6,10 +6,10 @@ namespace Backend.WebApi.Contracts;
 public record CheckoutRequest(
     Guid CartId,
     DeliveryMethod DeliveryMethod,
-    [Required] string ContactPhone,
-    string? ShippingAddress,
-    string? ShippingCity,
-    string? Notes);
+    [Required, StringLength(50)] string ContactPhone,
+    [StringLength(500)] string? ShippingAddress,
+    [StringLength(100)] string? ShippingCity,
+    [StringLength(1000)] string? Notes);
 
 public record ConfirmPaymentRequest(bool Approved);
 
@@ -30,4 +30,9 @@ public record OrderResponse(
     string? ContactPhone,
     string? ShippingAddress,
     string? ShippingCity,
-    string? Notes);
+    string? Notes)
+{
+    // Hosted-checkout redirect for the shopper; only set on the checkout response,
+    // and null until a real payment provider is configured.
+    public string? PaymentUrl { get; init; }
+}

@@ -60,7 +60,9 @@ public record VariantResponse(
     string Sku,
     string Color,
     decimal SizeLiters,
-    decimal? PriceOverride);
+    decimal? PriceOverride,
+    // Availability flag (never raw counts); only populated on the list endpoint.
+    bool? InStock = null);
 
 public record SetStockRequest([Range(0, int.MaxValue)] int QuantityOnHand);
 

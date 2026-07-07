@@ -7,6 +7,9 @@ namespace Backend.BusinessLogic.Catalog;
 // PriceOverride ?? BasePrice), so listings can show "desde $X" honestly.
 public record ProductListing(Product Product, decimal MinPrice);
 
+// Variant plus availability (boolean only — raw stock counts are not public).
+public record VariantListing(Variant Variant, bool InStock);
+
 public interface IProductService
 {
     Task<PagedResult<ProductListing>> ListAsync(Guid? sectionId, Guid? categoryId, Guid? brandId, string? search, int page, int pageSize);
@@ -15,7 +18,7 @@ public interface IProductService
     Task<Product> UpdateAsync(Guid id, string name, string? description, Guid? sectionId, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl);
     Task DeleteAsync(Guid id);
 
-    Task<IReadOnlyList<Variant>> ListVariantsAsync(Guid productId);
+    Task<IReadOnlyList<VariantListing>> ListVariantsAsync(Guid productId);
     Task<Variant> AddVariantAsync(Guid productId, string sku, string color, decimal sizeLiters, decimal? priceOverride, int initialStock);
     Task<Variant> UpdateVariantAsync(Guid variantId, string sku, string color, decimal sizeLiters, decimal? priceOverride);
     Task RemoveVariantAsync(Guid variantId);

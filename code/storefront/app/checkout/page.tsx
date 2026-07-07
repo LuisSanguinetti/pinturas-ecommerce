@@ -76,14 +76,19 @@ export default function CheckoutPage() {
     setPlacing(true);
     setError(null);
     try {
-      const id = await checkout({
+      const result = await checkout({
         deliveryMethod,
         contactPhone,
         shippingAddress: deliveryMethod === DeliveryMethod.Delivery ? shippingAddress : null,
         shippingCity: deliveryMethod === DeliveryMethod.Delivery ? shippingCity : null,
         notes: notes || null,
       });
-      setOrderId(id);
+      if (result.paymentUrl) {
+        // Real provider configured: hand the shopper to the hosted checkout.
+        window.location.href = result.paymentUrl;
+        return;
+      }
+      setOrderId(result.orderId);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo completar el pedido.');
       setPlacing(false);

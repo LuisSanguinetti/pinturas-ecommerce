@@ -29,7 +29,7 @@ export default function MyOrdersPage() {
       <div className="flex flex-col items-start gap-3">
         <h1 className="text-2xl font-bold text-zinc-900">Mis pedidos</h1>
         <p className="text-zinc-500">Iniciá sesión para ver tus pedidos.</p>
-        <Link href="/account/login" className="font-medium text-blue-600 hover:text-blue-700">
+        <Link href="/account/login?returnTo=/account/orders" className="font-medium text-blue-600 hover:text-blue-700">
           Iniciar sesión →
         </Link>
       </div>

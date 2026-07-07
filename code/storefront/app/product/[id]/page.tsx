@@ -31,8 +31,31 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
 
   const variants = await getVariants(product.id);
 
+  // Product structured data for rich search results.
+  const prices = variants.map((v) => v.priceOverride ?? product.basePrice);
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    sku: product.code,
+    description: product.description ?? undefined,
+    image: product.imageUrl ?? undefined,
+    offers: {
+      '@type': 'Offer',
+      priceCurrency: 'UYU',
+      price: prices.length > 0 ? Math.min(...prices) : product.basePrice,
+      availability: variants.some((v) => v.inStock !== false)
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock',
+    },
+  };
+
   return (
     <div className="grid gap-8 md:grid-cols-2">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div className="aspect-square overflow-hidden rounded-xl border border-zinc-200 bg-white">
         {product.imageUrl ? (
           <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />

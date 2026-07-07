@@ -37,7 +37,7 @@ public class OrderServiceTests
         var customerId = Guid.NewGuid();
         var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 2);
 
-        var order = await CreateService(ctx).CheckoutAsync(customerId, cart.Id, TestData.Pickup());
+        var order = (await CreateService(ctx).CheckoutAsync(customerId, cart.Id, TestData.Pickup())).Order;
 
         Assert.Equal(200m, order.Subtotal);
         Assert.Equal(0m, order.Discount);
@@ -66,7 +66,7 @@ public class OrderServiceTests
         var customerId = Guid.NewGuid();
         var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 2);
 
-        var order = await CreateService(ctx).CheckoutAsync(customerId, cart.Id, TestData.Pickup());
+        var order = (await CreateService(ctx).CheckoutAsync(customerId, cart.Id, TestData.Pickup())).Order;
 
         Assert.Equal(200m, order.Subtotal);
         Assert.Equal(20m, order.Discount);
@@ -112,7 +112,7 @@ public class OrderServiceTests
         var customerId = Guid.NewGuid();
         var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 1);
 
-        var order = await CreateService(ctx).CheckoutAsync(customerId, cart.Id, TestData.Pickup());
+        var order = (await CreateService(ctx).CheckoutAsync(customerId, cart.Id, TestData.Pickup())).Order;
 
         Assert.Equal(100m, order.Subtotal);
         Assert.Equal(34.20m, order.TaxTotal);
@@ -139,7 +139,7 @@ public class OrderServiceTests
         var customerId = Guid.NewGuid();
         var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 2);
 
-        var order = await CreateService(ctx).CheckoutAsync(customerId, cart.Id, TestData.Pickup());
+        var order = (await CreateService(ctx).CheckoutAsync(customerId, cart.Id, TestData.Pickup())).Order;
 
         Assert.Equal(200m, order.Subtotal);
         Assert.Equal(30m, order.Discount);
@@ -156,7 +156,7 @@ public class OrderServiceTests
         var customerId = Guid.NewGuid();
         var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 2);
         var service = CreateService(ctx);
-        var order = await service.CheckoutAsync(customerId, cart.Id, TestData.Pickup());
+        var order = (await service.CheckoutAsync(customerId, cart.Id, TestData.Pickup())).Order;
 
         var confirmed = await service.ConfirmPaymentAsync(order.Id, approved: true);
 
@@ -174,7 +174,7 @@ public class OrderServiceTests
         var customerId = Guid.NewGuid();
         var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 4);
         var service = CreateService(ctx);
-        var order = await service.CheckoutAsync(customerId, cart.Id, TestData.Pickup());
+        var order = (await service.CheckoutAsync(customerId, cart.Id, TestData.Pickup())).Order;
 
         var confirmed = await service.ConfirmPaymentAsync(order.Id, approved: false);
 
@@ -191,7 +191,7 @@ public class OrderServiceTests
         var customerId = Guid.NewGuid();
         var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 4);
         var service = CreateService(ctx);
-        var order = await service.CheckoutAsync(customerId, cart.Id, TestData.Pickup());
+        var order = (await service.CheckoutAsync(customerId, cart.Id, TestData.Pickup())).Order;
 
         await service.UpdateStatusAsync(order.Id, OrderStatus.Cancelled);
 
@@ -230,7 +230,7 @@ public class OrderServiceTests
         var customerId = Guid.NewGuid();
         var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 3);
         var service = CreateService(ctx);
-        var order = await service.CheckoutAsync(customerId, cart.Id, TestData.Pickup());
+        var order = (await service.CheckoutAsync(customerId, cart.Id, TestData.Pickup())).Order;
         await service.ConfirmPaymentAsync(order.Id, approved: true);
         await service.UpdateStatusAsync(order.Id, OrderStatus.Processing);
 
@@ -271,7 +271,7 @@ public class OrderServiceTests
         var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 1);
         var info = new CheckoutInfo(DeliveryMethod.Delivery, "099 555 111", "Av. Italia 1234", "Montevideo", "Timbre roto");
 
-        var order = await CreateService(ctx).CheckoutAsync(customerId, cart.Id, info);
+        var order = (await CreateService(ctx).CheckoutAsync(customerId, cart.Id, info)).Order;
 
         Assert.Equal(DeliveryMethod.Delivery, order.DeliveryMethod);
         Assert.Equal("099 555 111", order.ContactPhone);
@@ -303,7 +303,7 @@ public class OrderServiceTests
         var customerId = Guid.NewGuid();
         var cart = await TestData.AddCartWithItemAsync(ctx, customerId, variant.Id, quantity: 4);
         var service = CreateService(ctx);
-        var order = await service.CheckoutAsync(customerId, cart.Id, TestData.Pickup());
+        var order = (await service.CheckoutAsync(customerId, cart.Id, TestData.Pickup())).Order;
 
         // Backdate the order so it counts as stale.
         var placed = ctx.Orders.First(o => o.Id == order.Id);

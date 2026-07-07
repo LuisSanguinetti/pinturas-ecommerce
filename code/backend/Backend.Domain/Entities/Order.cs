@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Backend.Domain.Enums;
 
 namespace Backend.Domain.Entities;
@@ -27,9 +28,13 @@ public class Order
     // orders may predate these fields; checkout enforces phone (and address when
     // DeliveryMethod is Delivery).
     public DeliveryMethod DeliveryMethod { get; set; } = DeliveryMethod.Pickup;
+    [MaxLength(50)]
     public string? ContactPhone { get; set; }
+    [MaxLength(500)]
     public string? ShippingAddress { get; set; }
+    [MaxLength(100)]
     public string? ShippingCity { get; set; }
+    [MaxLength(1000)]
     public string? Notes { get; set; }
 
     public Customer Customer { get; set; } = null!;

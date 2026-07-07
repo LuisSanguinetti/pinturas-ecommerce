@@ -46,8 +46,11 @@ export default async function RootLayout({
           <Header sections={sections.map((s) => ({ name: s.name, slug: s.slug }))} />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
           <footer className="border-t border-zinc-200 bg-white">
-            <div className="mx-auto max-w-6xl px-4 py-6 text-sm text-zinc-500">
-              © {new Date().getFullYear()} PinturasUY · Montevideo, Uruguay
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-6 text-sm text-zinc-500">
+              <span>© {new Date().getFullYear()} PinturasUY · Montevideo, Uruguay</span>
+              <a href="/legal/privacidad" className="hover:text-zinc-700">Privacidad</a>
+              <a href="/legal/terminos" className="hover:text-zinc-700">Términos</a>
+              <a href="/legal/devoluciones" className="hover:text-zinc-700">Devoluciones</a>
             </div>
           </footer>
         </StoreProvider>

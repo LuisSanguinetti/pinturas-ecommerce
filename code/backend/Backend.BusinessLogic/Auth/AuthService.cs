@@ -1,6 +1,7 @@
 using Backend.BusinessLogic.Sessions;
 using Backend.DataAccess.Repositories;
 using Backend.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace Backend.BusinessLogic.Auth;
 
@@ -32,7 +33,15 @@ public class AuthService(
         customer.PasswordHash = passwordHasher.Hash(customer, password);
 
         await customers.AddAsync(customer);
-        await customers.SaveChangesAsync();
+        try
+        {
+            await customers.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" })
+        {
+            // Concurrent register raced past the pre-check; same 409 as the normal path.
+            throw new InvalidOperationException($"A customer with email '{email}' already exists.");
+        }
 
         var token = await sessionService.CreateSessionAsync(customer.Id);
         return new AuthResult(token, customer);
@@ -67,5 +76,9 @@ public class AuthService(
         customer.PasswordHash = passwordHasher.Hash(customer, newPassword);
         customers.Update(customer);
         await customers.SaveChangesAsync();
+
+        // Standard practice: a password change revokes every existing session, so a
+        // stolen token stops working. The caller simply logs in again.
+        await sessionService.RevokeAllForCustomerAsync(customerId);
     }
 }

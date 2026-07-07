@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 namespace Backend.Domain.Entities;
 
 // An immutable record of an admin write action, for accountability ("who did what").
@@ -10,9 +11,12 @@ public class AuditLog
 
     // The admin who performed the action.
     public Guid? ActorCustomerId { get; set; }
+    [MaxLength(320)]
     public string? ActorEmail { get; set; }
 
+    [MaxLength(16)]
     public required string Method { get; set; }
+    [MaxLength(500)]
     public required string Path { get; set; }
     public int StatusCode { get; set; }
 }

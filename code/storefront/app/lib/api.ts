@@ -1,4 +1,4 @@
-import type { Brand, Cart, Category, Paged, Product, Section, Variant } from './types';
+import type { Brand, Category, Paged, Product, Section, Variant } from './types';
 
 // Base URL of the .NET backend. Override with NEXT_PUBLIC_API_BASE_URL.
 export const API_BASE_URL =
@@ -57,9 +57,3 @@ export const getProduct = (id: string) => getJson<Product>(`/products/${id}`);
 export const getVariants = (productId: string) =>
   getJson<Variant[]>(`/products/${productId}/variants`).then((v) => v ?? []);
 
-// Effective unit price for a variant (override wins over the product base price).
-export function variantPrice(product: Product, variant: Variant): number {
-  return variant.priceOverride ?? product.basePrice;
-}
-
-export type { Cart };

@@ -60,6 +60,10 @@ export const authApi = {
 
   register: (email: string, password: string, fullName: string) =>
     call<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify({ email, password, fullName }) }),
+
+  // Revokes the session server-side so the token stops working immediately.
+  logout: (session: string) =>
+    call<void>('/auth/logout', { method: 'POST', headers: { 'X-Session-Token': session } }),
 };
 
 export const orderApi = {

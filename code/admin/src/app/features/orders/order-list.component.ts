@@ -19,16 +19,28 @@ export class OrderListComponent implements OnInit {
   readonly page = signal(1);
   readonly pageSize = 20;
   readonly total = signal(0);
+  statusFilter: OrderStatus | undefined;
 
   readonly labels = ORDER_STATUS_LABELS;
+  // For the filter dropdown: [numericStatus, label] pairs.
+  readonly statusOptions = Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => ({
+    value: Number(value) as OrderStatus,
+    label,
+  }));
 
   ngOnInit(): void {
     this.load();
   }
 
+  onStatusChange(value: string): void {
+    this.statusFilter = value === '' ? undefined : (Number(value) as OrderStatus);
+    this.page.set(1);
+    this.load();
+  }
+
   load(): void {
     this.loading.set(true);
-    this.service.list(this.page(), this.pageSize).subscribe({
+    this.service.list(this.page(), this.pageSize, this.statusFilter).subscribe({
       next: (res) => {
         this.orders.set(res.items);
         this.total.set(res.total);
