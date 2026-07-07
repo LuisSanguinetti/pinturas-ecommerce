@@ -18,6 +18,7 @@ public static class DbInitializer
     // The dev-only default committed in appsettings.Development.json. Guarded so it
     // can never silently become a real admin outside Development.
     private const string PlaceholderPassword = "ChangeMe_123!";
+    private const long MigrationLockKey = 5426702478142961L;
 
     public static async Task InitializeAsync(WebApplication app)
     {
@@ -25,8 +26,26 @@ public static class DbInitializer
         var services = scope.ServiceProvider;
 
         var db = services.GetRequiredService<AppDbContext>();
-        await db.Database.MigrateAsync();
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.OpenConnectionAsync();
+            try
+            {
+                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock({0})", MigrationLockKey);
+                await db.Database.MigrateAsync();
+                await SeedSectionsAsync(db);
+                await SeedAdminAsync(app, db, services);
+            }
+            finally
+            {
+                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock({0})", MigrationLockKey);
+                await db.Database.CloseConnectionAsync();
+            }
 
+            return;
+        }
+
+        await db.Database.MigrateAsync();
         await SeedSectionsAsync(db);
         await SeedAdminAsync(app, db, services);
     }

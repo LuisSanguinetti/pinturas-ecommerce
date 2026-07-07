@@ -1,4 +1,5 @@
 using Backend.BusinessLogic.Auth;
+using Backend.WebApi.Auth;
 using Backend.WebApi.Contracts;
 using Backend.WebApi.Filters;
 using Microsoft.AspNetCore.Mvc;
@@ -11,12 +12,16 @@ namespace Backend.WebApi.Controllers;
 [ApiController]
 [Route("api/auth")]
 [EnableRateLimiting("auth")]
-public class AuthController(IAuthService authService) : ControllerBase
+public class AuthController(
+    IAuthService authService,
+    IWebHostEnvironment environment,
+    IConfiguration configuration) : ControllerBase
 {
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request)
     {
         var result = await authService.RegisterAsync(request.Email, request.Password, request.FullName);
+        SetSessionCookie(result.SessionToken);
         return Ok(ToResponse(result));
     }
 
@@ -24,13 +29,20 @@ public class AuthController(IAuthService authService) : ControllerBase
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
     {
         var result = await authService.LoginAsync(request.Email, request.Password);
+        SetSessionCookie(result.SessionToken);
         return Ok(ToResponse(result));
     }
 
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout([FromHeader(Name = "X-Session-Token")] Guid sessionToken)
+    public async Task<IActionResult> Logout([FromHeader(Name = "X-Session-Token")] Guid? sessionToken)
     {
-        await authService.LogoutAsync(sessionToken);
+        var token = sessionToken ?? ReadSessionCookie();
+        if (token is not null)
+        {
+            await authService.LogoutAsync(token.Value);
+        }
+
+        Response.Cookies.Delete(SessionCookie.Name, SessionCookie.Options(environment, configuration));
         return NoContent();
     }
 
@@ -46,4 +58,12 @@ public class AuthController(IAuthService authService) : ControllerBase
 
     private static AuthResponse ToResponse(AuthResult result)
         => new(result.SessionToken, result.Customer.Id, result.Customer.Email, result.Customer.FullName);
+
+    private void SetSessionCookie(Guid token)
+        => Response.Cookies.Append(SessionCookie.Name, token.ToString(), SessionCookie.Options(environment, configuration));
+
+    private Guid? ReadSessionCookie()
+        => Request.Cookies.TryGetValue(SessionCookie.Name, out var raw) && Guid.TryParse(raw, out var token)
+            ? token
+            : null;
 }

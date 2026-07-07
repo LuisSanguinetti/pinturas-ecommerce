@@ -6,6 +6,7 @@ import type { AuthResponse, Cart, CheckoutInfo, Order } from './types';
 async function call<T>(path: string, init: RequestInit & { headers?: Record<string, string> } = {}): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(init.headers ?? {}) },
   });
   if (!res.ok) {
@@ -24,34 +25,34 @@ async function call<T>(path: string, init: RequestInit & { headers?: Record<stri
   return (await res.json()) as T;
 }
 
-// Headers for the current identity: session token if logged in, else the cart token.
-function identityHeaders(sessionToken: string | null, cartToken: string): Record<string, string> {
-  return sessionToken ? { 'X-Session-Token': sessionToken } : { 'X-Cart-Token': cartToken };
+// Headers for the current identity: cookie session if logged in, else the cart token.
+function identityHeaders(loggedIn: boolean, cartToken: string): Record<string, string> {
+  return loggedIn ? {} : { 'X-Cart-Token': cartToken };
 }
 
 export const cartApi = {
-  get: (session: string | null, cartToken: string) =>
-    call<Cart>('/cart', { headers: identityHeaders(session, cartToken) }),
+  get: (loggedIn: boolean, cartToken: string) =>
+    call<Cart>('/cart', { headers: identityHeaders(loggedIn, cartToken) }),
 
-  addItem: (session: string | null, cartToken: string, variantId: string, quantity: number) =>
+  addItem: (loggedIn: boolean, cartToken: string, variantId: string, quantity: number) =>
     call<Cart>('/cart/items', {
       method: 'POST',
-      headers: identityHeaders(session, cartToken),
+      headers: identityHeaders(loggedIn, cartToken),
       body: JSON.stringify({ variantId, quantity }),
     }),
 
-  updateItem: (session: string | null, cartToken: string, itemId: string, quantity: number) =>
+  updateItem: (loggedIn: boolean, cartToken: string, itemId: string, quantity: number) =>
     call<Cart>(`/cart/items/${itemId}`, {
       method: 'PUT',
-      headers: identityHeaders(session, cartToken),
+      headers: identityHeaders(loggedIn, cartToken),
       body: JSON.stringify({ quantity }),
     }),
 
-  removeItem: (session: string | null, cartToken: string, itemId: string) =>
-    call<Cart>(`/cart/items/${itemId}`, { method: 'DELETE', headers: identityHeaders(session, cartToken) }),
+  removeItem: (loggedIn: boolean, cartToken: string, itemId: string) =>
+    call<Cart>(`/cart/items/${itemId}`, { method: 'DELETE', headers: identityHeaders(loggedIn, cartToken) }),
 
-  adopt: (session: string, cartToken: string) =>
-    call<Cart>('/cart/adopt', { method: 'POST', headers: { 'X-Session-Token': session, 'X-Cart-Token': cartToken } }),
+  adopt: (cartToken: string) =>
+    call<Cart>('/cart/adopt', { method: 'POST', headers: { 'X-Cart-Token': cartToken } }),
 };
 
 export const authApi = {
@@ -61,19 +62,16 @@ export const authApi = {
   register: (email: string, password: string, fullName: string) =>
     call<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify({ email, password, fullName }) }),
 
-  // Revokes the session server-side so the token stops working immediately.
-  logout: (session: string) =>
-    call<void>('/auth/logout', { method: 'POST', headers: { 'X-Session-Token': session } }),
+  // Revokes the session server-side and clears the httpOnly cookie.
+  logout: () => call<void>('/auth/logout', { method: 'POST' }),
 };
 
 export const orderApi = {
-  checkout: (session: string, cartId: string, info: CheckoutInfo) =>
+  checkout: (cartId: string, info: CheckoutInfo) =>
     call<Order>('/orders/checkout', {
       method: 'POST',
-      headers: { 'X-Session-Token': session },
       body: JSON.stringify({ cartId, ...info }),
     }),
 
-  mine: (session: string) =>
-    call<Order[]>('/orders/mine', { headers: { 'X-Session-Token': session } }),
+  mine: () => call<Order[]>('/orders/mine'),
 };

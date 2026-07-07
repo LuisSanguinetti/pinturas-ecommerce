@@ -8,7 +8,6 @@ const CART_TOKEN_KEY = 'sf.cartToken';
 const SESSION_KEY = 'sf.session';
 
 interface SessionInfo {
-  token: string;
   email: string;
   fullName: string;
 }
@@ -33,10 +32,20 @@ const StoreContext = createContext<StoreState | null>(null);
 function ensureCartToken(): string {
   let token = localStorage.getItem(CART_TOKEN_KEY);
   if (!token) {
-    token = crypto.randomUUID();
+    token = randomGuid();
     localStorage.setItem(CART_TOKEN_KEY, token);
   }
   return token;
+}
+
+function randomGuid(): string {
+  if (crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+
+  return '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
+    (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (Number(c) / 4)))).toString(16),
+  );
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -44,11 +53,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<Cart | null>(null);
   const [user, setUser] = useState<SessionInfo | null>(null);
 
-  const session = user?.token ?? null;
+  const loggedIn = user !== null;
 
-  const loadCart = useCallback(async (sessionToken: string | null) => {
+  const loadCart = useCallback(async (isLoggedIn: boolean) => {
     const token = ensureCartToken();
-    const c = await cartApi.get(sessionToken, token);
+    const c = await cartApi.get(isLoggedIn, token);
     setCart(c);
   }, []);
 
@@ -62,7 +71,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (cancelled) return;
       setUser(restored);
       try {
-        await loadCart(restored?.token ?? null);
+        await loadCart(restored !== null);
       } catch {
         if (!cancelled) setCart(null);
       } finally {
@@ -76,44 +85,44 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [loadCart]);
 
-  const refresh = useCallback(() => loadCart(session), [loadCart, session]);
+  const refresh = useCallback(() => loadCart(loggedIn), [loadCart, loggedIn]);
 
   const addToCart = useCallback(
     async (variantId: string, quantity: number) => {
-      const c = await cartApi.addItem(session, ensureCartToken(), variantId, quantity);
+      const c = await cartApi.addItem(loggedIn, ensureCartToken(), variantId, quantity);
       setCart(c);
     },
-    [session],
+    [loggedIn],
   );
 
   const updateItem = useCallback(
     async (itemId: string, quantity: number) => {
-      const c = await cartApi.updateItem(session, ensureCartToken(), itemId, quantity);
+      const c = await cartApi.updateItem(loggedIn, ensureCartToken(), itemId, quantity);
       setCart(c);
     },
-    [session],
+    [loggedIn],
   );
 
   const removeItem = useCallback(
     async (itemId: string) => {
-      const c = await cartApi.removeItem(session, ensureCartToken(), itemId);
+      const c = await cartApi.removeItem(loggedIn, ensureCartToken(), itemId);
       setCart(c);
     },
-    [session],
+    [loggedIn],
   );
 
   const finishLogin = useCallback(async (info: SessionInfo) => {
     localStorage.setItem(SESSION_KEY, JSON.stringify(info));
     setUser(info);
     // Merge the anonymous cart into the customer cart, then reload.
-    const merged = await cartApi.adopt(info.token, ensureCartToken());
+    const merged = await cartApi.adopt(ensureCartToken());
     setCart(merged);
   }, []);
 
   const login = useCallback(
     async (email: string, password: string) => {
       const res = await authApi.login(email, password);
-      await finishLogin({ token: res.sessionToken, email: res.email, fullName: res.fullName });
+      await finishLogin({ email: res.email, fullName: res.fullName });
     },
     [finishLogin],
   );
@@ -121,19 +130,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const register = useCallback(
     async (email: string, password: string, fullName: string) => {
       const res = await authApi.register(email, password, fullName);
-      await finishLogin({ token: res.sessionToken, email: res.email, fullName: res.fullName });
+      await finishLogin({ email: res.email, fullName: res.fullName });
     },
     [finishLogin],
   );
 
   const logout = useCallback(() => {
     // Best-effort server-side revocation so the token stops working immediately.
-    if (user) {
-      authApi.logout(user.token).catch(() => {});
-    }
+    if (user) authApi.logout().catch(() => {});
     localStorage.removeItem(SESSION_KEY);
     setUser(null);
-    loadCart(null).catch(() => setCart(null));
+    loadCart(false).catch(() => setCart(null));
   }, [user, loadCart]);
 
   const checkout = useCallback(
@@ -141,8 +148,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!user || !cart) {
         throw new Error('Tenés que iniciar sesión para finalizar la compra.');
       }
-      const order = await orderApi.checkout(user.token, cart.id, info);
-      await loadCart(user.token); // cart is now emptied
+      const order = await orderApi.checkout(cart.id, info);
+      await loadCart(true); // cart is now emptied
       return { orderId: order.id, paymentUrl: order.paymentUrl ?? null };
     },
     [user, cart, loadCart],

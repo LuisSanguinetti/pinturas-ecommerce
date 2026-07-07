@@ -61,8 +61,7 @@ public class CartController(ICartService cartService, ISessionService sessionSer
 
     private async Task<(Guid? CustomerId, Guid? CartToken)> ResolveIdentityAsync()
     {
-        if (Request.Headers.TryGetValue("X-Session-Token", out var sessionHeader)
-            && Guid.TryParse(sessionHeader, out var sessionToken))
+        if (SessionAuthFilter.TryReadSessionToken(Request, out var sessionToken))
         {
             var customerId = await sessionService.GetCustomerIdAsync(sessionToken);
             if (customerId is not null)

@@ -20,6 +20,7 @@ public interface IRepository<T> where T : class
     Task AddAsync(T entity);
     void Update(T entity);
     void Remove(T entity);
+    Task<int> DeleteWhereAsync(Expression<Func<T, bool>> predicate);
     Task<int> SaveChangesAsync();
 
     // Re-reads an already-tracked entity from the database, discarding any

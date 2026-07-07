@@ -138,24 +138,15 @@ public class CartService(
     {
         var cutoff = DateTime.UtcNow - olderThan;
         var stale = await carts.FindAsync(c => c.CustomerId == null && c.CreatedAt < cutoff);
+        var staleIds = stale.Select(c => c.Id).ToHashSet();
 
-        foreach (var cart in stale)
+        if (staleIds.Count == 0)
         {
-            var items = await cartItems.FindAsync(ci => ci.CartId == cart.Id);
-            foreach (var item in items)
-            {
-                cartItems.Remove(item);
-            }
-
-            carts.Remove(cart);
+            return 0;
         }
 
-        if (stale.Count > 0)
-        {
-            await carts.SaveChangesAsync();
-        }
-
-        return stale.Count;
+        await cartItems.DeleteWhereAsync(ci => staleIds.Contains(ci.CartId));
+        return await carts.DeleteWhereAsync(c => staleIds.Contains(c.Id));
     }
 
     // Soft availability check at cart time. The authoritative reservation (with the

@@ -15,7 +15,7 @@ export default function MyOrdersPage() {
   useEffect(() => {
     if (!ready || !user) return;
     orderApi
-      .mine(user.token)
+      .mine()
       .then(setOrders)
       .catch(() => setError('No se pudieron cargar tus pedidos.'));
   }, [ready, user]);

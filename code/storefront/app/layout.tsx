@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "./providers/StoreProvider";
@@ -48,9 +49,9 @@ export default async function RootLayout({
           <footer className="border-t border-zinc-200 bg-white">
             <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-6 text-sm text-zinc-500">
               <span>© {new Date().getFullYear()} PinturasUY · Montevideo, Uruguay</span>
-              <a href="/legal/privacidad" className="hover:text-zinc-700">Privacidad</a>
-              <a href="/legal/terminos" className="hover:text-zinc-700">Términos</a>
-              <a href="/legal/devoluciones" className="hover:text-zinc-700">Devoluciones</a>
+              <Link href="/legal/privacidad" className="hover:text-zinc-700">Privacidad</Link>
+              <Link href="/legal/terminos" className="hover:text-zinc-700">Términos</Link>
+              <Link href="/legal/devoluciones" className="hover:text-zinc-700">Devoluciones</Link>
             </div>
           </footer>
         </StoreProvider>

@@ -44,6 +44,19 @@ public class Repository<T>(AppDbContext context) : IRepository<T> where T : clas
 
     public void Remove(T entity) => _dbSet.Remove(entity);
 
+    public async Task<int> DeleteWhereAsync(Expression<Func<T, bool>> predicate)
+    {
+        if (context.Database.ProviderName == "Microsoft.EntityFrameworkCore.InMemory")
+        {
+            var entities = await _dbSet.Where(predicate).ToListAsync();
+            _dbSet.RemoveRange(entities);
+            await context.SaveChangesAsync();
+            return entities.Count;
+        }
+
+        return await _dbSet.Where(predicate).ExecuteDeleteAsync();
+    }
+
     public async Task<int> SaveChangesAsync() => await context.SaveChangesAsync();
 
     public async Task ReloadAsync(T entity) => await context.Entry(entity).ReloadAsync();

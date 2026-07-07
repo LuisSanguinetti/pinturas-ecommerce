@@ -63,32 +63,12 @@ public class SessionService(IRepository<Session> sessions) : ISessionService
 
     public async Task RevokeAllForCustomerAsync(Guid customerId)
     {
-        var customerSessions = await sessions.FindAsync(s => s.CustomerId == customerId);
-        foreach (var session in customerSessions)
-        {
-            sessions.Remove(session);
-        }
-
-        if (customerSessions.Count > 0)
-        {
-            await sessions.SaveChangesAsync();
-        }
+        await sessions.DeleteWhereAsync(s => s.CustomerId == customerId);
     }
 
     public async Task<int> PurgeExpiredAsync()
     {
         var now = DateTime.UtcNow;
-        var expired = await sessions.FindAsync(s => s.ExpiresAt < now);
-        foreach (var session in expired)
-        {
-            sessions.Remove(session);
-        }
-
-        if (expired.Count > 0)
-        {
-            await sessions.SaveChangesAsync();
-        }
-
-        return expired.Count;
+        return await sessions.DeleteWhereAsync(s => s.ExpiresAt < now);
     }
 }

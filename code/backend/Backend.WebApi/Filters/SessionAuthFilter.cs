@@ -2,6 +2,7 @@ using Backend.BusinessLogic.Sessions;
 using Backend.DataAccess.Repositories;
 using Backend.Domain.Entities;
 using Backend.Domain.Enums;
+using Backend.WebApi.Auth;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -17,8 +18,7 @@ public class SessionAuthFilter(ISessionService sessionService) : IAsyncAuthoriza
 
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        if (!context.HttpContext.Request.Headers.TryGetValue("X-Session-Token", out var tokenHeader)
-            || !Guid.TryParse(tokenHeader, out var token))
+        if (!TryReadSessionToken(context.HttpContext.Request, out var token))
         {
             context.Result = new UnauthorizedResult();
             return;
@@ -33,6 +33,24 @@ public class SessionAuthFilter(ISessionService sessionService) : IAsyncAuthoriza
 
         context.HttpContext.Items[CustomerIdItemKey] = customerId.Value;
     }
+
+    internal static bool TryReadSessionToken(HttpRequest request, out Guid token)
+    {
+        if (request.Headers.TryGetValue("X-Session-Token", out var tokenHeader)
+            && Guid.TryParse(tokenHeader, out token))
+        {
+            return true;
+        }
+
+        if (request.Cookies.TryGetValue(SessionCookie.Name, out var cookie)
+            && Guid.TryParse(cookie, out token))
+        {
+            return true;
+        }
+
+        token = Guid.Empty;
+        return false;
+    }
 }
 
 // Usage: [ServiceFilter(typeof(SessionAuthFilter))] on controllers/actions that require auth.
@@ -44,8 +62,7 @@ public class AdminAuthFilter(ISessionService sessionService, IRepository<Custome
 {
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        if (!context.HttpContext.Request.Headers.TryGetValue("X-Session-Token", out var tokenHeader)
-            || !Guid.TryParse(tokenHeader, out var token))
+        if (!SessionAuthFilter.TryReadSessionToken(context.HttpContext.Request, out var token))
         {
             context.Result = new UnauthorizedResult();
             return;

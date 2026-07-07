@@ -30,6 +30,13 @@ services:
         value: https://pinturas-storefront.onrender.com # ← real storefront domain
       - key: Cors__AllowedOrigins__1
         value: https://pinturas-admin.onrender.com # ← real admin domain
+      # Session cookie SameSite. onrender.com is a public suffix, so the storefront
+      # and API subdomains above are CROSS-site → the cookie must be None (default)
+      # or the browser won't send it on credentialed fetches and login silently fails.
+      # Change to 'Lax' only once storefront + API share a registrable domain
+      # (e.g. www.pinturas.uy + api.pinturas.uy) to regain CSRF protection.
+      - key: Cookies__SameSite
+        value: None
       - key: Seed__Admin__Email
         sync: false # set in dashboard
       - key: Seed__Admin__Password
