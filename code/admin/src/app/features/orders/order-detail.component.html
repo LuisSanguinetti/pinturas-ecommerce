@@ -1,6 +1,6 @@
 <div class="toolbar">
-  <h1>Order</h1>
-  <a routerLink="/orders"><button class="secondary">← Back</button></a>
+  <h1>Pedido</h1>
+  <a routerLink="/orders"><button class="secondary">← Volver</button></a>
 </div>
 
 @if (error()) {
@@ -10,35 +10,35 @@
 @if (order(); as o) {
   <div class="panel">
     <div class="row">
-      <div class="field"><label>Order ID</label><div><span class="badge">{{ o.id }}</span></div></div>
-      <div class="field"><label>Status</label><div><span class="badge">{{ statusLabel(o.status) }}</span></div></div>
-      <div class="field"><label>Placed</label><div>{{ o.placedAt | date: 'medium' }}</div></div>
+      <div class="field"><label>ID del pedido</label><div><span class="badge">{{ o.id }}</span></div></div>
+      <div class="field"><label>Estado</label><div><span class="badge">{{ statusLabel(o.status) }}</span></div></div>
+      <div class="field"><label>Fecha</label><div>{{ o.placedAt | date: 'medium' }}</div></div>
     </div>
     <div class="row">
       <div class="field"><label>Subtotal</label><div>{{ o.subtotal | number: '1.2-2' }}</div></div>
-      <div class="field"><label>Discount</label><div>{{ o.discount | number: '1.2-2' }}</div></div>
-      <div class="field"><label>Tax</label><div>{{ o.taxTotal | number: '1.2-2' }}</div></div>
+      <div class="field"><label>Descuento</label><div>{{ o.discount | number: '1.2-2' }}</div></div>
+      <div class="field"><label>Impuestos</label><div>{{ o.taxTotal | number: '1.2-2' }}</div></div>
       <div class="field"><label>Total</label><div><strong>{{ o.total | number: '1.2-2' }}</strong></div></div>
     </div>
   </div>
 
   <div class="panel" style="margin-top: 1rem">
-    <h3>Fulfilment</h3>
+    <h3>Entrega</h3>
     <div class="row">
-      <div class="field"><label>Method</label><div><span class="badge">{{ deliveryLabel(o.deliveryMethod) }}</span></div></div>
-      <div class="field"><label>Phone</label><div>{{ o.contactPhone ?? '—' }}</div></div>
-      <div class="field"><label>Address</label><div>{{ o.shippingAddress ?? '—' }}</div></div>
-      <div class="field"><label>City</label><div>{{ o.shippingCity ?? '—' }}</div></div>
+      <div class="field"><label>Método</label><div><span class="badge">{{ deliveryLabel(o.deliveryMethod) }}</span></div></div>
+      <div class="field"><label>Teléfono</label><div>{{ o.contactPhone ?? '—' }}</div></div>
+      <div class="field"><label>Dirección</label><div>{{ o.shippingAddress ?? '—' }}</div></div>
+      <div class="field"><label>Ciudad</label><div>{{ o.shippingCity ?? '—' }}</div></div>
     </div>
     @if (o.notes) {
-      <p class="muted">Notes: {{ o.notes }}</p>
+      <p class="muted">Notas: {{ o.notes }}</p>
     }
   </div>
 
   <div class="panel" style="margin-top: 1rem">
-    <h3>Items</h3>
+    <h3>Artículos</h3>
     <table>
-      <thead><tr><th>Variant</th><th>Qty</th><th>Unit price</th></tr></thead>
+      <thead><tr><th>Variante</th><th>Cant.</th><th>Precio unitario</th></tr></thead>
       <tbody>
         @for (i of items(); track i.id) {
           <tr>
@@ -47,24 +47,24 @@
             <td>{{ i.unitPriceAtPurchase | number: '1.2-2' }}</td>
           </tr>
         } @empty {
-          <tr><td colspan="3" class="muted">No items.</td></tr>
+          <tr><td colspan="3" class="muted">Sin artículos.</td></tr>
         }
       </tbody>
     </table>
   </div>
 
   <div class="panel" style="margin-top: 1rem">
-    <h3>Actions</h3>
+    <h3>Acciones</h3>
     <p class="muted">
-      Payment confirmation is a stand-in for the Mercado Pago / dLocal webhook, which
-      isn't wired yet.
+      La confirmación de pago es un sustituto del webhook de Mercado Pago / dLocal, que
+      todavía no está conectado.
     </p>
     <div class="actions" style="margin-bottom: 1rem">
-      <button (click)="confirmPayment(true)" [disabled]="busy()">Mark payment approved</button>
-      <button class="danger" (click)="confirmPayment(false)" [disabled]="busy()">Mark payment rejected</button>
+      <button (click)="confirmPayment(true)" [disabled]="busy()">Marcar pago aprobado</button>
+      <button class="danger" (click)="confirmPayment(false)" [disabled]="busy()">Marcar pago rechazado</button>
     </div>
 
-    <label>Change status</label>
+    <label>Cambiar estado</label>
     <div class="actions">
       @for (s of transitions; track s) {
         <button class="secondary" (click)="changeStatus(s)" [disabled]="busy()">{{ statusLabel(s) }}</button>
@@ -72,5 +72,5 @@
     </div>
   </div>
 } @else if (!error()) {
-  <p class="muted">Loading…</p>
+  <p class="muted">Cargando…</p>
 }

@@ -47,7 +47,7 @@ export class OrderListComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.notify.error('Could not load orders.');
+        this.notify.error('No se pudieron cargar los pedidos.');
         this.loading.set(false);
       },
     });

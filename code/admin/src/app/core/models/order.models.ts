@@ -12,15 +12,15 @@ export enum OrderStatus {
 }
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  [OrderStatus.Pending]: 'Pending',
-  [OrderStatus.PaymentPending]: 'Payment pending',
-  [OrderStatus.Paid]: 'Paid',
-  [OrderStatus.Processing]: 'Processing',
-  [OrderStatus.Shipped]: 'Shipped',
-  [OrderStatus.Delivered]: 'Delivered',
-  [OrderStatus.Cancelled]: 'Cancelled',
-  [OrderStatus.PaymentFailed]: 'Payment failed',
-  [OrderStatus.Refunded]: 'Refunded',
+  [OrderStatus.Pending]: 'Pendiente',
+  [OrderStatus.PaymentPending]: 'Pago pendiente',
+  [OrderStatus.Paid]: 'Pagado',
+  [OrderStatus.Processing]: 'En preparación',
+  [OrderStatus.Shipped]: 'Enviado',
+  [OrderStatus.Delivered]: 'Entregado',
+  [OrderStatus.Cancelled]: 'Cancelado',
+  [OrderStatus.PaymentFailed]: 'Pago fallido',
+  [OrderStatus.Refunded]: 'Reembolsado',
 };
 
 export enum DeliveryMethod {
@@ -29,8 +29,8 @@ export enum DeliveryMethod {
 }
 
 export const DELIVERY_METHOD_LABELS: Record<DeliveryMethod, string> = {
-  [DeliveryMethod.Pickup]: 'Pickup at store',
-  [DeliveryMethod.Delivery]: 'Home delivery',
+  [DeliveryMethod.Pickup]: 'Retiro en tienda',
+  [DeliveryMethod.Delivery]: 'Envío a domicilio',
 };
 
 export interface Order {

@@ -1,46 +1,46 @@
 <div class="toolbar">
-  <h1>{{ id() ? 'Edit product' : 'New product' }}</h1>
-  <a routerLink="/products"><button class="secondary">← Back</button></a>
+  <h1>{{ id() ? 'Editar producto' : 'Nuevo producto' }}</h1>
+  <a routerLink="/products"><button class="secondary">← Volver</button></a>
 </div>
 
 <form class="panel" [formGroup]="form" (ngSubmit)="save()">
   <div class="row">
     <div class="field">
-      <label>Code (MVD Factura)</label>
+      <label>Código (MVD Factura)</label>
       <input formControlName="code" />
       <app-field-error [control]="form.controls.code" />
     </div>
     <div class="field">
-      <label>Name</label>
+      <label>Nombre</label>
       <input formControlName="name" />
       <app-field-error [control]="form.controls.name" />
     </div>
   </div>
 
   <div class="field">
-    <label>Description</label>
+    <label>Descripción</label>
     <textarea formControlName="description" rows="2"></textarea>
   </div>
 
   <div class="row">
     <div class="field">
-      <label>Section</label>
+      <label>Sección</label>
       <select formControlName="sectionId">
-        <option value="">— none —</option>
+        <option value="">— ninguna —</option>
         @for (s of sections(); track s.id) { <option [value]="s.id">{{ s.name }}</option> }
       </select>
     </div>
     <div class="field">
-      <label>Category</label>
+      <label>Categoría</label>
       <select formControlName="categoryId">
-        <option value="">— none —</option>
+        <option value="">— ninguna —</option>
         @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
       </select>
     </div>
     <div class="field">
-      <label>Brand</label>
+      <label>Marca</label>
       <select formControlName="brandId">
-        <option value="">— none —</option>
+        <option value="">— ninguna —</option>
         @for (b of brands(); track b.id) { <option [value]="b.id">{{ b.name }}</option> }
       </select>
     </div>
@@ -48,33 +48,33 @@
 
   <div class="row">
     <div class="field">
-      <label>Base price</label>
+      <label>Precio base</label>
       <input type="number" step="0.01" formControlName="basePrice" />
     </div>
     <div class="field">
-      <label>IVA rate (0–1)</label>
+      <label>Tasa de IVA (0–1)</label>
       <input type="number" step="0.01" formControlName="ivaRate" />
     </div>
     <div class="field">
-      <label>IMESI rate (0–1)</label>
+      <label>Tasa de IMESI (0–1)</label>
       <input type="number" step="0.01" formControlName="imesiRate" />
     </div>
   </div>
 
   <div class="field">
-    <label>Image URL</label>
+    <label>URL de imagen</label>
     <input formControlName="imageUrl" placeholder="https://…" />
   </div>
 
-  <button type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save product' }}</button>
+  <button type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar producto' }}</button>
 </form>
 
 @if (id()) {
   <div class="panel" style="margin-top: 1.5rem">
-    <h3>Variants & stock</h3>
+    <h3>Variantes y stock</h3>
     <table>
       <thead>
-        <tr><th>SKU</th><th>Color</th><th>Litres</th><th>Price override</th><th>Set stock</th><th></th></tr>
+        <tr><th>SKU</th><th>Color</th><th>Litros</th><th>Precio personalizado</th><th>Fijar stock</th><th></th></tr>
       </thead>
       <tbody>
         @for (v of variants(); track v.id) {
@@ -84,15 +84,15 @@
             <td>{{ v.sizeLiters }}</td>
             <td>{{ v.priceOverride != null ? (v.priceOverride | number: '1.2-2') : '—' }}</td>
             <td>
-              <input type="number" min="0" style="width: 90px" #stock (keyup.enter)="setStock(v, stock.value)" placeholder="qty" />
+              <input type="number" min="0" style="width: 90px" #stock (keyup.enter)="setStock(v, stock.value)" placeholder="cant." />
             </td>
             <td class="actions">
-              <button class="secondary" (click)="setStock(v, stock.value)">Update stock</button>
-              <button class="danger" (click)="removeVariant(v)">Delete</button>
+              <button class="secondary" (click)="setStock(v, stock.value)">Actualizar stock</button>
+              <button class="danger" (click)="removeVariant(v)">Eliminar</button>
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="6" class="muted">No variants yet.</td></tr>
+          <tr><td colspan="6" class="muted">Aún no hay variantes.</td></tr>
         }
       </tbody>
     </table>
@@ -100,12 +100,12 @@
     <form class="row" style="margin-top: 1rem; align-items: flex-end" [formGroup]="variantForm" (ngSubmit)="addVariant()">
       <div class="field"><label>SKU</label><input formControlName="sku" /></div>
       <div class="field"><label>Color</label><input formControlName="color" /></div>
-      <div class="field"><label>Litres</label><input type="number" step="0.1" formControlName="sizeLiters" /></div>
-      <div class="field"><label>Price override</label><input type="number" step="0.01" formControlName="priceOverride" /></div>
-      <div class="field"><label>Initial stock</label><input type="number" min="0" formControlName="initialStock" /></div>
-      <div class="field"><button type="submit">+ Add variant</button></div>
+      <div class="field"><label>Litros</label><input type="number" step="0.1" formControlName="sizeLiters" /></div>
+      <div class="field"><label>Precio personalizado</label><input type="number" step="0.01" formControlName="priceOverride" /></div>
+      <div class="field"><label>Stock inicial</label><input type="number" min="0" formControlName="initialStock" /></div>
+      <div class="field"><button type="submit">+ Agregar variante</button></div>
     </form>
   </div>
 } @else {
-  <p class="muted" style="margin-top: 1rem">Save the product first to add variants and stock.</p>
+  <p class="muted" style="margin-top: 1rem">Guardá el producto primero para agregar variantes y stock.</p>
 }

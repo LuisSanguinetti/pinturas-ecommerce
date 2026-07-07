@@ -1,16 +1,16 @@
 <div class="toolbar">
-  <h1>Categories</h1>
+  <h1>Categorías</h1>
 </div>
 
 <div class="row" style="align-items: flex-start">
   <div class="panel" style="flex: 2">
     <table>
       <thead>
-        <tr><th>Name</th><th>Slug</th><th>Section</th><th>Parent</th><th style="width: 140px"></th></tr>
+        <tr><th>Nombre</th><th>Slug</th><th>Sección</th><th>Padre</th><th style="width: 140px"></th></tr>
       </thead>
       <tbody>
         @if (loading()) {
-          <tr><td colspan="5" class="muted">Loading…</td></tr>
+          <tr><td colspan="5" class="muted">Cargando…</td></tr>
         } @else {
         @for (c of categories(); track c.id) {
           <tr>
@@ -19,12 +19,12 @@
             <td>{{ sectionName(c.sectionId) }}</td>
             <td>{{ categoryName(c.parentCategoryId) }}</td>
             <td class="actions">
-              <button class="secondary" (click)="edit(c)">Edit</button>
-              <button class="danger" (click)="remove(c)">Delete</button>
+              <button class="secondary" (click)="edit(c)">Editar</button>
+              <button class="danger" (click)="remove(c)">Eliminar</button>
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="5" class="muted">No categories yet.</td></tr>
+          <tr><td colspan="5" class="muted">Aún no hay categorías.</td></tr>
         }
         }
       </tbody>
@@ -32,9 +32,9 @@
   </div>
 
   <form class="panel" style="flex: 1; min-width: 260px" [formGroup]="form" (ngSubmit)="save()">
-    <h3>{{ editingId() ? 'Edit category' : 'New category' }}</h3>
+    <h3>{{ editingId() ? 'Editar categoría' : 'Nueva categoría' }}</h3>
     <div class="field">
-      <label>Name</label>
+      <label>Nombre</label>
       <input formControlName="name" />
       <app-field-error [control]="form.controls.name" />
     </div>
@@ -44,18 +44,18 @@
       <app-field-error [control]="form.controls.slug" />
     </div>
     <div class="field">
-      <label>Section</label>
+      <label>Sección</label>
       <select formControlName="sectionId">
-        <option value="">— none —</option>
+        <option value="">— ninguna —</option>
         @for (s of sections(); track s.id) {
           <option [value]="s.id">{{ s.name }}</option>
         }
       </select>
     </div>
     <div class="field">
-      <label>Parent category</label>
+      <label>Categoría padre</label>
       <select formControlName="parentCategoryId">
-        <option value="">— none —</option>
+        <option value="">— ninguna —</option>
         @for (c of categories(); track c.id) {
           @if (c.id !== editingId()) {
             <option [value]="c.id">{{ c.name }}</option>
@@ -64,9 +64,9 @@
       </select>
     </div>
     <div class="actions">
-      <button type="submit" [disabled]="saving()">{{ editingId() ? 'Update' : 'Create' }}</button>
+      <button type="submit" [disabled]="saving()">{{ editingId() ? 'Actualizar' : 'Crear' }}</button>
       @if (editingId()) {
-        <button type="button" class="secondary" (click)="cancel()">Cancel</button>
+        <button type="button" class="secondary" (click)="cancel()">Cancelar</button>
       }
     </div>
   </form>

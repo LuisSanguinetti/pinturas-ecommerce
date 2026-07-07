@@ -36,7 +36,7 @@ export class BrandListComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.notify.error('Could not load brands.');
+        this.notify.error('No se pudieron cargar las marcas.');
         this.loading.set(false);
       },
     });
@@ -63,28 +63,28 @@ export class BrandListComponent implements OnInit {
     const req = id ? this.service.update(id, body) : this.service.create(body);
     req.subscribe({
       next: () => {
-        this.notify.success(id ? 'Brand updated.' : 'Brand created.');
+        this.notify.success(id ? 'Marca actualizada.' : 'Marca creada.');
         this.saving.set(false);
         this.cancel();
         this.load();
       },
       error: (err) => {
-        this.notify.error(err?.error?.detail ?? 'Save failed.');
+        this.notify.error(err?.error?.detail ?? 'No se pudo guardar.');
         this.saving.set(false);
       },
     });
   }
 
   remove(brand: Brand): void {
-    if (!confirm(`Delete brand "${brand.name}"?`)) {
+    if (!confirm(`¿Eliminar la marca "${brand.name}"?`)) {
       return;
     }
     this.service.remove(brand.id).subscribe({
       next: () => {
-        this.notify.success('Brand deleted.');
+        this.notify.success('Marca eliminada.');
         this.load();
       },
-      error: (err) => this.notify.error(err?.error?.detail ?? 'Delete failed.'),
+      error: (err) => this.notify.error(err?.error?.detail ?? 'No se pudo eliminar.'),
     });
   }
 }

@@ -44,7 +44,7 @@ export class CategoryListComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.notify.error('Could not load categories.');
+        this.notify.error('No se pudieron cargar las categorías.');
         this.loading.set(false);
       },
     });
@@ -90,28 +90,28 @@ export class CategoryListComponent implements OnInit {
     const req = id ? this.service.update(id, body) : this.service.create(body);
     req.subscribe({
       next: () => {
-        this.notify.success(id ? 'Category updated.' : 'Category created.');
+        this.notify.success(id ? 'Categoría actualizada.' : 'Categoría creada.');
         this.saving.set(false);
         this.cancel();
         this.load();
       },
       error: (err) => {
-        this.notify.error(err?.error?.detail ?? 'Save failed.');
+        this.notify.error(err?.error?.detail ?? 'No se pudo guardar.');
         this.saving.set(false);
       },
     });
   }
 
   remove(category: Category): void {
-    if (!confirm(`Delete category "${category.name}"?`)) {
+    if (!confirm(`¿Eliminar la categoría "${category.name}"?`)) {
       return;
     }
     this.service.remove(category.id).subscribe({
       next: () => {
-        this.notify.success('Category deleted.');
+        this.notify.success('Categoría eliminada.');
         this.load();
       },
-      error: (err) => this.notify.error(err?.error?.detail ?? 'Delete failed.'),
+      error: (err) => this.notify.error(err?.error?.detail ?? 'No se pudo eliminar.'),
     });
   }
 }

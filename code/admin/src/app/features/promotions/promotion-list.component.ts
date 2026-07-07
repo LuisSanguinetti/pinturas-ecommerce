@@ -42,14 +42,14 @@ export class PromotionListComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.notify.error('Could not load promotions.');
+        this.notify.error('No se pudieron cargar las promociones.');
         this.loading.set(false);
       },
     });
   }
 
   typeLabel(type: DiscountType): string {
-    return type === DiscountType.Percentage ? 'Percentage' : 'Fixed';
+    return type === DiscountType.Percentage ? 'Porcentaje' : 'Fijo';
   }
 
   edit(promo: Promotion): void {
@@ -86,28 +86,28 @@ export class PromotionListComponent implements OnInit {
     const req = id ? this.service.update(id, body) : this.service.create(body);
     req.subscribe({
       next: () => {
-        this.notify.success(id ? 'Promotion updated.' : 'Promotion created.');
+        this.notify.success(id ? 'Promoción actualizada.' : 'Promoción creada.');
         this.saving.set(false);
         this.cancel();
         this.load();
       },
       error: (err) => {
-        this.notify.error(err?.error?.detail ?? 'Save failed.');
+        this.notify.error(err?.error?.detail ?? 'No se pudo guardar.');
         this.saving.set(false);
       },
     });
   }
 
   remove(promo: Promotion): void {
-    if (!confirm(`Delete promotion "${promo.name}"?`)) {
+    if (!confirm(`¿Eliminar la promoción "${promo.name}"?`)) {
       return;
     }
     this.service.remove(promo.id).subscribe({
       next: () => {
-        this.notify.success('Promotion deleted.');
+        this.notify.success('Promoción eliminada.');
         this.load();
       },
-      error: (err) => this.notify.error(err?.error?.detail ?? 'Delete failed.'),
+      error: (err) => this.notify.error(err?.error?.detail ?? 'No se pudo eliminar.'),
     });
   }
 }

@@ -53,9 +53,6 @@ and audit IPs become spoofable. Document; no code change today.
 
 ## 🎨 Open — UX / SEO / content
 
-### #18. Language mismatch
-Storefront is Spanish, admin is English — pick one and align.
-
 ### #31. Legal pages content (Ley 18.331)
 Stubs + footer links exist (`/legal/privacidad`, `/legal/terminos`,
 `/legal/devoluciones`). **Content pending from client.**
@@ -101,6 +98,6 @@ Seam is in place: `IPaymentGatewayService`, `Payment` entity, `CheckoutUrl` →
 
 1. CSRF hardening (real security gap while cross-site) + N4 documented as ops constraint.
 2. N5 (sitemap paging), N6 (cart-merge soft-check), A4 (atomic purge) — small correctness batch.
-3. #20 (audit IP/correlation id), #18 (language) — hygiene.
+3. #20 (audit IP/correlation id) — hygiene.
 4. Payments: `external_reference` / idempotency key now; credentials + stub swap when they arrive.
 5. V3-17 emails — once the client picks a provider.

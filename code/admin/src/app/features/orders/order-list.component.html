@@ -1,9 +1,9 @@
 <div class="toolbar">
-  <h1>Orders</h1>
+  <h1>Pedidos</h1>
   <div class="field" style="margin: 0; min-width: 200px">
-    <label>Filter by status</label>
+    <label>Filtrar por estado</label>
     <select (change)="onStatusChange($any($event.target).value)">
-      <option value="">All statuses</option>
+      <option value="">Todos los estados</option>
       @for (s of statusOptions; track s.value) {
         <option [value]="s.value">{{ s.label }}</option>
       }
@@ -13,11 +13,11 @@
 
 <table>
   <thead>
-    <tr><th>Order</th><th>Status</th><th>Total</th><th>Placed</th><th style="width: 100px"></th></tr>
+    <tr><th>Pedido</th><th>Estado</th><th>Total</th><th>Fecha</th><th style="width: 100px"></th></tr>
   </thead>
   <tbody>
     @if (loading()) {
-      <tr><td colspan="5" class="muted">Loading…</td></tr>
+      <tr><td colspan="5" class="muted">Cargando…</td></tr>
     } @else {
     @for (o of orders(); track o.id) {
       <tr>
@@ -26,21 +26,21 @@
         <td>{{ o.total | number: '1.2-2' }}</td>
         <td>{{ o.placedAt | date: 'short' }}</td>
         <td class="actions">
-          <a [routerLink]="['/orders', o.id]"><button class="secondary">Open</button></a>
+          <a [routerLink]="['/orders', o.id]"><button class="secondary">Abrir</button></a>
         </td>
       </tr>
     } @empty {
-      <tr><td colspan="5" class="muted">No orders yet.</td></tr>
+      <tr><td colspan="5" class="muted">Aún no hay pedidos.</td></tr>
     }
     }
   </tbody>
 </table>
 
 <div class="toolbar" style="margin-top: 1rem">
-  <span class="muted">{{ total() }} order(s)</span>
+  <span class="muted">{{ total() }} pedido(s)</span>
   <div class="actions">
-    <button class="secondary" (click)="changePage(-1)" [disabled]="page() <= 1">Prev</button>
-    <span class="muted" style="padding: 0.5rem">Page {{ page() }} / {{ totalPages }}</span>
-    <button class="secondary" (click)="changePage(1)" [disabled]="page() >= totalPages">Next</button>
+    <button class="secondary" (click)="changePage(-1)" [disabled]="page() <= 1">Anterior</button>
+    <span class="muted" style="padding: 0.5rem">Página {{ page() }} / {{ totalPages }}</span>
+    <button class="secondary" (click)="changePage(1)" [disabled]="page() >= totalPages">Siguiente</button>
   </div>
 </div>

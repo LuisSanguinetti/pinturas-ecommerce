@@ -1,16 +1,16 @@
 <div class="toolbar">
-  <h1>Activity log</h1>
+  <h1>Registro de actividad</h1>
 </div>
 
-<p class="muted">Record of admin write actions (create / update / delete) for accountability.</p>
+<p class="muted">Registro de las acciones de escritura del administrador (crear / actualizar / eliminar) para trazabilidad.</p>
 
 <table>
   <thead>
-    <tr><th>When</th><th>Admin</th><th>Action</th><th>Path</th><th>Status</th></tr>
+    <tr><th>Fecha</th><th>Administrador</th><th>Acción</th><th>Ruta</th><th>Estado</th></tr>
   </thead>
   <tbody>
     @if (loading()) {
-      <tr><td colspan="5" class="muted">Loading…</td></tr>
+      <tr><td colspan="5" class="muted">Cargando…</td></tr>
     } @else {
       @for (e of entries(); track e.id) {
         <tr>
@@ -21,17 +21,17 @@
           <td>{{ e.statusCode }}</td>
         </tr>
       } @empty {
-        <tr><td colspan="5" class="muted">No activity yet.</td></tr>
+        <tr><td colspan="5" class="muted">Aún no hay actividad.</td></tr>
       }
     }
   </tbody>
 </table>
 
 <div class="toolbar" style="margin-top: 1rem">
-  <span class="muted">{{ total() }} entr(ies)</span>
+  <span class="muted">{{ total() }} entrada(s)</span>
   <div class="actions">
-    <button class="secondary" (click)="changePage(-1)" [disabled]="page() <= 1">Prev</button>
-    <span class="muted" style="padding: 0.5rem">Page {{ page() }} / {{ totalPages }}</span>
-    <button class="secondary" (click)="changePage(1)" [disabled]="page() >= totalPages">Next</button>
+    <button class="secondary" (click)="changePage(-1)" [disabled]="page() <= 1">Anterior</button>
+    <span class="muted" style="padding: 0.5rem">Página {{ page() }} / {{ totalPages }}</span>
+    <button class="secondary" (click)="changePage(1)" [disabled]="page() >= totalPages">Siguiente</button>
   </div>
 </div>

@@ -26,7 +26,7 @@ export class ImportComponent {
   run(dryRun: boolean): void {
     const file = this.file();
     if (!file) {
-      this.error.set('Choose a CSV file first.');
+      this.error.set('Elegí un archivo CSV primero.');
       return;
     }
     this.busy.set(true);
@@ -37,19 +37,19 @@ export class ImportComponent {
         this.busy.set(false);
         this.notify.success(
           dryRun
-            ? `Dry run: ${res.inserted} new, ${res.updated} updated (nothing saved).`
-            : `Import committed: ${res.inserted} new, ${res.updated} updated.`,
+            ? `Simulación: ${res.inserted} nuevos, ${res.updated} actualizados (no se guardó nada).`
+            : `Importación confirmada: ${res.inserted} nuevos, ${res.updated} actualizados.`,
         );
       },
       error: (err) => {
-        this.error.set(err?.error?.detail ?? 'Import failed.');
+        this.error.set(err?.error?.detail ?? 'La importación falló.');
         this.busy.set(false);
-        this.notify.error(err?.error?.detail ?? 'Import failed.');
+        this.notify.error(err?.error?.detail ?? 'La importación falló.');
       },
     });
   }
 
   actionLabel(action: ImportResult['outcomes'][number]['action']): string {
-    return typeof action === 'number' ? ['Insert', 'Update', 'Unchanged'][action] ?? String(action) : action;
+    return typeof action === 'number' ? ['Insertado', 'Actualizado', 'Sin cambios'][action] ?? String(action) : action;
   }
 }

@@ -32,7 +32,7 @@ export class AuditLogComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.notify.error('Could not load activity log.');
+        this.notify.error('No se pudo cargar el registro de actividad.');
         this.loading.set(false);
       },
     });

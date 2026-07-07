@@ -50,7 +50,7 @@ export class ProductListComponent implements OnInit {
           this.loading.set(false);
         },
         error: () => {
-          this.notify.error('Could not load products.');
+          this.notify.error('No se pudieron cargar los productos.');
           this.loading.set(false);
         },
       });
@@ -83,15 +83,15 @@ export class ProductListComponent implements OnInit {
   }
 
   remove(product: Product): void {
-    if (!confirm(`Delete product "${product.name}"?`)) {
+    if (!confirm(`¿Eliminar el producto "${product.name}"?`)) {
       return;
     }
     this.service.remove(product.id).subscribe({
       next: () => {
-        this.notify.success('Product deleted.');
+        this.notify.success('Producto eliminado.');
         this.load();
       },
-      error: (err) => this.notify.error(err?.error?.detail ?? 'Delete failed.'),
+      error: (err) => this.notify.error(err?.error?.detail ?? 'No se pudo eliminar.'),
     });
   }
 }

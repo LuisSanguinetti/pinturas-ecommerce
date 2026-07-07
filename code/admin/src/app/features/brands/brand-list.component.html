@@ -1,27 +1,27 @@
 <div class="toolbar">
-  <h1>Brands</h1>
+  <h1>Marcas</h1>
 </div>
 
 <div class="row" style="align-items: flex-start">
   <div class="panel" style="flex: 2">
     <table>
       <thead>
-        <tr><th>Name</th><th style="width: 140px"></th></tr>
+        <tr><th>Nombre</th><th style="width: 140px"></th></tr>
       </thead>
       <tbody>
         @if (loading()) {
-          <tr><td colspan="2" class="muted">Loading…</td></tr>
+          <tr><td colspan="2" class="muted">Cargando…</td></tr>
         } @else {
         @for (b of brands(); track b.id) {
           <tr>
             <td>{{ b.name }}</td>
             <td class="actions">
-              <button class="secondary" (click)="edit(b)">Edit</button>
-              <button class="danger" (click)="remove(b)">Delete</button>
+              <button class="secondary" (click)="edit(b)">Editar</button>
+              <button class="danger" (click)="remove(b)">Eliminar</button>
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="2" class="muted">No brands yet.</td></tr>
+          <tr><td colspan="2" class="muted">Aún no hay marcas.</td></tr>
         }
         }
       </tbody>
@@ -29,16 +29,16 @@
   </div>
 
   <form class="panel" style="flex: 1; min-width: 240px" [formGroup]="form" (ngSubmit)="save()">
-    <h3>{{ editingId() ? 'Edit brand' : 'New brand' }}</h3>
+    <h3>{{ editingId() ? 'Editar marca' : 'Nueva marca' }}</h3>
     <div class="field">
-      <label>Name</label>
+      <label>Nombre</label>
       <input formControlName="name" />
       <app-field-error [control]="form.controls.name" />
     </div>
     <div class="actions">
-      <button type="submit" [disabled]="saving()">{{ editingId() ? 'Update' : 'Create' }}</button>
+      <button type="submit" [disabled]="saving()">{{ editingId() ? 'Actualizar' : 'Crear' }}</button>
       @if (editingId()) {
-        <button type="button" class="secondary" (click)="cancel()">Cancel</button>
+        <button type="button" class="secondary" (click)="cancel()">Cancelar</button>
       }
     </div>
   </form>

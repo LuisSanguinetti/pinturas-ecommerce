@@ -6,25 +6,25 @@ import { Router } from '@angular/router';
   selector: 'app-order-lookup',
   imports: [ReactiveFormsModule],
   template: `
-    <div class="toolbar"><h1>Orders</h1></div>
+    <div class="toolbar"><h1>Pedidos</h1></div>
 
     <div class="panel" style="max-width: 520px">
-      <h3>Open an order</h3>
+      <h3>Abrir un pedido</h3>
       <p class="muted">
-        Enter an order ID to view and manage it (payment confirmation, status transitions).
+        Ingresá el ID de un pedido para verlo y gestionarlo (confirmación de pago, cambios de estado).
       </p>
       <form [formGroup]="form" (ngSubmit)="open()">
         <div class="field">
-          <label>Order ID</label>
+          <label>ID del pedido</label>
           <input formControlName="id" placeholder="00000000-0000-0000-0000-000000000000" />
         </div>
-        <button type="submit">Open order</button>
+        <button type="submit">Abrir pedido</button>
       </form>
 
       <p class="muted" style="margin-top: 1rem; font-size: 0.8rem">
-        Note: a paginated "all orders" list needs a backend admin endpoint
-        (<code>GET /api/orders</code>) that doesn't exist yet — see the backend TODOs.
-        Until then, orders are opened by ID.
+        Nota: una lista paginada de "todos los pedidos" requiere un endpoint de admin en el backend
+        (<code>GET /api/orders</code>) que todavía no existe — ver los TODO del backend.
+        Por ahora, los pedidos se abren por ID.
       </p>
     </div>
   `,

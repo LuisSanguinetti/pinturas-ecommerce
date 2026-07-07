@@ -46,7 +46,7 @@ export class OrderDetailComponent implements OnInit {
   private reload(id: string): void {
     this.service.get(id).subscribe({
       next: (o) => this.order.set(o),
-      error: (err) => this.error.set(err?.error?.detail ?? 'Order not found.'),
+      error: (err) => this.error.set(err?.error?.detail ?? 'Pedido no encontrado.'),
     });
     this.service.items(id).subscribe({
       next: (i) => this.items.set(i),
@@ -71,11 +71,11 @@ export class OrderDetailComponent implements OnInit {
     this.service.confirmPayment(order.id, approved).subscribe({
       next: (o) => {
         this.order.set(o);
-        this.notify.success(approved ? 'Payment marked approved.' : 'Payment marked rejected.');
+        this.notify.success(approved ? 'Pago marcado como aprobado.' : 'Pago marcado como rechazado.');
         this.busy.set(false);
       },
       error: (err) => {
-        this.notify.error(err?.error?.detail ?? 'Could not update payment.');
+        this.notify.error(err?.error?.detail ?? 'No se pudo actualizar el pago.');
         this.busy.set(false);
       },
     });
@@ -90,11 +90,11 @@ export class OrderDetailComponent implements OnInit {
     this.service.updateStatus(order.id, status).subscribe({
       next: (o) => {
         this.order.set(o);
-        this.notify.success(`Status changed to ${this.statusLabel(status)}.`);
+        this.notify.success(`Estado cambiado a ${this.statusLabel(status)}.`);
         this.busy.set(false);
       },
       error: (err) => {
-        this.notify.error(err?.error?.detail ?? 'Invalid transition.');
+        this.notify.error(err?.error?.detail ?? 'Transición inválida.');
         this.busy.set(false);
       },
     });
