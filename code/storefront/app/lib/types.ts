@@ -33,6 +33,9 @@ export interface Product {
   imageUrl: string | null;
   // Cheapest purchasable price across variants; present on list responses.
   minPrice?: number | null;
+  // When an active promotion applies: discounted price + promo name (antes/ahora).
+  promoPrice?: number | null;
+  promoName?: string | null;
 }
 
 export interface Variant {

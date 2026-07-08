@@ -7,7 +7,10 @@ namespace Backend.Tests;
 public class PromotionServiceTests
 {
     private static PromotionService CreateService(Backend.DataAccess.Context.AppDbContext ctx)
-        => new(TestDbContextFactory.Repo<Promotion>(ctx));
+        => new(
+            TestDbContextFactory.Repo<Promotion>(ctx),
+            TestDbContextFactory.Repo<PromotionTarget>(ctx),
+            TestDbContextFactory.Repo<Category>(ctx));
 
     private static Promotion Active(DiscountType type, decimal value) => new()
     {

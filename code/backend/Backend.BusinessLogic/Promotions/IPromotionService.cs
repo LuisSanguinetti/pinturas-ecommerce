@@ -12,8 +12,11 @@ public interface IPromotionService
     Task<Promotion> UpdateAsync(Guid id, string name, DiscountType discountType, decimal value, DateTime startsAt, DateTime endsAt);
     Task DeleteAsync(Guid id);
 
-    // Returns the largest discount any single currently-active, store-wide promotion
-    // would apply to the given net subtotal. Promotions do not stack — the best one
-    // wins. Never exceeds the subtotal. Returns 0 when nothing is active.
+    // Builds a per-request evaluator that resolves targeted promotions per product/line
+    // (category/brand/section/product, best-per-item + stackable). Used by checkout and listings.
+    Task<PromotionEvaluator> BuildEvaluatorAsync();
+
+    // Legacy store-wide, subtotal-level "best single discount". Superseded by the
+    // evaluator for line-level targeting; kept for the simple store-wide case.
     Task<decimal> CalculateBestDiscountAsync(decimal subtotal);
 }

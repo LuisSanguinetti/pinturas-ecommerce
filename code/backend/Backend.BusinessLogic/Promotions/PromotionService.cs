@@ -4,8 +4,24 @@ using Backend.Domain.Enums;
 
 namespace Backend.BusinessLogic.Promotions;
 
-public class PromotionService(IRepository<Promotion> promotions) : IPromotionService
+public class PromotionService(
+    IRepository<Promotion> promotions,
+    IRepository<PromotionTarget> promotionTargets,
+    IRepository<Category> categories) : IPromotionService
 {
+    // Builds an evaluator over currently-active promotions + their targets + the
+    // category hierarchy. Reused across many products without more DB round-trips.
+    public async Task<PromotionEvaluator> BuildEvaluatorAsync()
+    {
+        var now = DateTime.UtcNow;
+        var active = await promotions.FindAsync(p => p.StartsAt <= now && p.EndsAt >= now);
+        var activeIds = active.Select(p => p.Id).ToHashSet();
+        var targets = await promotionTargets.FindAsync(t => activeIds.Contains(t.PromotionId));
+        var allCategories = await categories.GetAllAsync();
+        var parentMap = allCategories.ToDictionary(c => c.Id, c => c.ParentCategoryId);
+        return new PromotionEvaluator(active, targets, parentMap);
+    }
+
     public async Task<IReadOnlyList<Promotion>> ListActiveAsync()
     {
         var now = DateTime.UtcNow;

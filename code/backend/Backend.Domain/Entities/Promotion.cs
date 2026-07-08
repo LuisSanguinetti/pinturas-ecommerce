@@ -12,4 +12,12 @@ public class Promotion
     public decimal Value { get; set; }
     public DateTime StartsAt { get; set; }
     public DateTime EndsAt { get; set; }
+
+    // When true this promotion adds on top of others on the same item. When false
+    // (default) only the single best non-stackable promotion applies per item.
+    public bool Stackable { get; set; }
+
+    // Targeting rules. EMPTY = store-wide (applies to every product). See
+    // PromotionTargetType and PromotionEvaluator for how matches are resolved.
+    public ICollection<PromotionTarget> Targets { get; set; } = new List<PromotionTarget>();
 }

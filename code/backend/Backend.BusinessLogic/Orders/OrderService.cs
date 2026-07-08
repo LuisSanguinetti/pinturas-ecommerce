@@ -28,7 +28,10 @@ public class OrderService(
     private const int MaxPageSize = 100;
 
     // Net-price working set built during checkout, before tax/discount are applied.
-    private sealed record PricedLine(Guid VariantId, int Quantity, decimal UnitPrice, decimal IvaRate, decimal ImesiRate);
+    // Carries the product's classification so targeted promotions resolve per line.
+    private sealed record PricedLine(
+        Guid VariantId, Guid ProductId, Guid? SectionId, Guid? CategoryId, Guid? BrandId,
+        int Quantity, decimal UnitPrice, decimal IvaRate, decimal ImesiRate);
 
     public async Task<CheckoutResult> CheckoutAsync(Guid customerId, Guid cartId, CheckoutInfo info)
     {
@@ -96,7 +99,9 @@ public class OrderService(
                     ?? throw new KeyNotFoundException($"Product '{variant.ProductId}' not found.");
                 var unitPrice = variant.PriceOverride ?? product.BasePrice;
 
-                lines.Add(new PricedLine(item.VariantId, item.Quantity, unitPrice, product.IvaRate, product.ImesiRate));
+                lines.Add(new PricedLine(
+                    item.VariantId, product.Id, product.SectionId, product.CategoryId, product.BrandId,
+                    item.Quantity, unitPrice, product.IvaRate, product.ImesiRate));
             }
         }
         catch
@@ -114,14 +119,22 @@ public class OrderService(
         // (tax-exclusive); IVA/IMESI are added on top. IMESI is part of the base for
         // IVA (Uruguay), so IVA is computed on (net + IMESI). This assumption depends
         // on how the importer's MVD Factura prices are expressed and may need revisiting.
-        var subtotal = lines.Sum(l => l.UnitPrice * l.Quantity);
-        var discount = await promotionService.CalculateBestDiscountAsync(subtotal);
-        var discountFactor = subtotal > 0 ? (subtotal - discount) / subtotal : 0m;
-
+        // Targeted promotions applied per line (best non-stackable + stackable), then
+        // IVA/IMESI computed on each line's discounted net. See PromotionEvaluator.
+        var promotions = await promotionService.BuildEvaluatorAsync();
+        decimal subtotal = 0m;
+        decimal discount = 0m;
         decimal taxTotal = 0m;
         foreach (var line in lines)
         {
-            var lineNet = line.UnitPrice * line.Quantity * discountFactor;
+            var lineGross = line.UnitPrice * line.Quantity;
+            subtotal += lineGross;
+
+            var lineDiscount = promotions.LineDiscount(
+                line.SectionId, line.CategoryId, line.BrandId, line.ProductId, lineGross);
+            discount += lineDiscount;
+
+            var lineNet = lineGross - lineDiscount;
             var lineImesi = lineNet * line.ImesiRate;
             var lineIva = (lineNet + lineImesi) * line.IvaRate;
             taxTotal += lineImesi + lineIva;

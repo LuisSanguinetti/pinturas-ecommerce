@@ -1,4 +1,5 @@
 using Backend.BusinessLogic.Common;
+using Backend.BusinessLogic.Promotions;
 using Backend.DataAccess.Repositories;
 using Backend.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,8 @@ namespace Backend.BusinessLogic.Catalog;
 public class ProductService(
     IRepository<Product> products,
     IRepository<Variant> variants,
-    IRepository<Inventory> inventories) : IProductService
+    IRepository<Inventory> inventories,
+    IPromotionService promotionService) : IProductService
 {
     private const int MaxPageSize = 100;
 
@@ -31,6 +33,9 @@ public class ProductService(
         var productIds = items.Select(p => p.Id).ToList();
         var pageVariants = await variants.FindAsync(v => productIds.Contains(v.ProductId));
 
+        // Active promotions, resolved per product to show antes/ahora on listings.
+        var promotions = await promotionService.BuildEvaluatorAsync();
+
         var listings = items
             .Select(p =>
             {
@@ -38,7 +43,9 @@ public class ProductService(
                     .Where(v => v.ProductId == p.Id)
                     .Select(v => v.PriceOverride ?? p.BasePrice)
                     .ToList();
-                return new ProductListing(p, prices.Count > 0 ? prices.Min() : p.BasePrice);
+                var minPrice = prices.Count > 0 ? prices.Min() : p.BasePrice;
+                var match = promotions.Evaluate(p.SectionId, p.CategoryId, p.BrandId, p.Id, minPrice);
+                return new ProductListing(p, minPrice, match?.DiscountedPrice, match?.PromotionName);
             })
             .ToList();
 

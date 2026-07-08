@@ -426,6 +426,9 @@ namespace Backend.DataAccess.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<bool>("Stackable")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTime>("StartsAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -435,6 +438,28 @@ namespace Backend.DataAccess.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Promotions");
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.PromotionTarget", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PromotionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("TargetType")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PromotionId");
+
+                    b.ToTable("PromotionTargets");
                 });
 
             modelBuilder.Entity("Backend.Domain.Entities.Section", b =>
@@ -645,6 +670,17 @@ namespace Backend.DataAccess.Migrations
                     b.Navigation("Section");
                 });
 
+            modelBuilder.Entity("Backend.Domain.Entities.PromotionTarget", b =>
+                {
+                    b.HasOne("Backend.Domain.Entities.Promotion", "Promotion")
+                        .WithMany("Targets")
+                        .HasForeignKey("PromotionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Promotion");
+                });
+
             modelBuilder.Entity("Backend.Domain.Entities.Session", b =>
                 {
                     b.HasOne("Backend.Domain.Entities.Customer", "Customer")
@@ -703,6 +739,11 @@ namespace Backend.DataAccess.Migrations
             modelBuilder.Entity("Backend.Domain.Entities.Product", b =>
                 {
                     b.Navigation("Variants");
+                });
+
+            modelBuilder.Entity("Backend.Domain.Entities.Promotion", b =>
+                {
+                    b.Navigation("Targets");
                 });
 
             modelBuilder.Entity("Backend.Domain.Entities.Section", b =>

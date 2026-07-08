@@ -45,7 +45,11 @@ public record ProductResponse(
     decimal ImesiRate,
     string? ImageUrl,
     // Cheapest purchasable price across variants; only populated on list responses.
-    decimal? MinPrice = null);
+    decimal? MinPrice = null,
+    // When an active promotion applies: the discounted price and the promotion name,
+    // so the storefront can show antes (MinPrice) / ahora (PromoPrice). Null otherwise.
+    decimal? PromoPrice = null,
+    string? PromoName = null);
 
 public record VariantRequest(
     [Required] string Sku,

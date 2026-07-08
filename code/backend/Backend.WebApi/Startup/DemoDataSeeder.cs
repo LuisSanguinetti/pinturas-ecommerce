@@ -170,35 +170,35 @@ public static class DemoDataSeeder
         NewVariant(convertidor, "CONV-1", "Transparente", 1m, 33);
         NewVariant(convertidor, "CONV-4", "Transparente", 4m, 14);
 
-        // --- Promotions (two active, one expired — shows the best-active-at-checkout rule) ---
-        db.Promotions.AddRange(
-            new Promotion
+        // --- Promotions (targeted + store-wide — see design/adr/0004-promotion-targeting.md) ---
+        Promotion Promo(string name, DiscountType type, decimal value, bool stackable, int startsAgoDays, int endsInDays)
+            => new()
             {
                 Id = Guid.NewGuid(),
-                Name = "Descuento Otoño",
-                DiscountType = DiscountType.Percentage,
-                Value = 10m,
-                StartsAt = now.AddDays(-10),
-                EndsAt = now.AddDays(20),
-            },
-            new Promotion
-            {
-                Id = Guid.NewGuid(),
-                Name = "Ahorro en Impermeabilizantes",
-                DiscountType = DiscountType.Fixed,
-                Value = 300m,
-                StartsAt = now.AddDays(-5),
-                EndsAt = now.AddDays(30),
-            },
-            new Promotion
-            {
-                Id = Guid.NewGuid(),
-                Name = "Liquidación de Verano",
-                DiscountType = DiscountType.Percentage,
-                Value = 15m,
-                StartsAt = now.AddDays(-120),
-                EndsAt = now.AddDays(-30), // expired — should NOT apply
-            });
+                Name = name,
+                DiscountType = type,
+                Value = value,
+                Stackable = stackable,
+                StartsAt = now.AddDays(-startsAgoDays),
+                EndsAt = now.AddDays(endsInDays),
+            };
+        PromotionTarget Target(Promotion promo, PromotionTargetType type, Guid targetId)
+            => new() { Id = Guid.NewGuid(), PromotionId = promo.Id, TargetType = type, TargetId = targetId };
+
+        var promoLatex = Promo("20% en Látex", DiscountType.Percentage, 20m, false, 7, 21);
+        var promoSherwin = Promo("Sherwin-Williams -15%", DiscountType.Percentage, 15m, false, 3, 25);
+        var promoAuto = Promo("Temporada Automotriz -10%", DiscountType.Percentage, 10m, false, 5, 30);
+        var promoImper = Promo("Ahorro en Impermeabilizantes ($300)", DiscountType.Fixed, 300m, false, 5, 30);
+        var promoBienvenida = Promo("Bienvenida -5% (acumulable)", DiscountType.Percentage, 5m, true, 10, 40);
+        var promoExpirada = Promo("Liquidación de Verano", DiscountType.Percentage, 15m, false, 120, -30);
+
+        db.Promotions.AddRange(promoLatex, promoSherwin, promoAuto, promoImper, promoBienvenida, promoExpirada);
+        db.PromotionTargets.AddRange(
+            Target(promoLatex, PromotionTargetType.Category, latex.Id),           // + sus subcategorías
+            Target(promoSherwin, PromotionTargetType.Brand, sherwin.Id),
+            Target(promoAuto, PromotionTargetType.Section, automotriz.Id),
+            Target(promoImper, PromotionTargetType.Category, impermeabilizantes.Id));
+        // promoBienvenida = sin targets = toda la tienda (acumulable); promoExpirada = vencida.
 
         // --- Customer (non-admin) with an active cart ---
         var customer = new Customer
@@ -349,6 +349,204 @@ public static class DemoDataSeeder
                 Path = "/api/promotions",
                 StatusCode = 201,
             });
+
+        // ===== Bulk catalog + more customers/orders — makes the store feel fully stocked =====
+        var extraBrands = new[] { "Kolor", "Recuplast", "Dulux", "Suvinil" }
+            .Select(n => new Brand { Id = Guid.NewGuid(), Name = n }).ToArray();
+        db.Brands.AddRange(extraBrands);
+
+        var brandCycle = new[] { inca, tersuave, sinteplast, sherwin, colorin }.Concat(extraBrands).ToArray();
+        var palette = new[]
+        {
+            "1e40af", "b91c1c", "065f46", "7c3aed", "92400e", "0ea5e9",
+            "111827", "6b7280", "be123c", "047857", "c2410c", "4338ca",
+        };
+        var colorNames = new[]
+        {
+            "Blanco", "Negro", "Gris", "Rojo", "Azul", "Verde",
+            "Amarillo", "Beige", "Marrón", "Celeste", "Naranja", "Bordó",
+        };
+
+        // Strip accents so placehold.co label text stays clean ASCII.
+        static string Ascii(string s)
+        {
+            var decomposed = s.Normalize(System.Text.NormalizationForm.FormD);
+            var sb = new System.Text.StringBuilder();
+            foreach (var ch in decomposed)
+            {
+                if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch)
+                    != System.Globalization.UnicodeCategory.NonSpacingMark)
+                {
+                    sb.Append(ch);
+                }
+            }
+            return sb.ToString().Normalize(System.Text.NormalizationForm.FormC);
+        }
+
+        var orderable = new List<(Variant Variant, decimal Unit)>();
+        var seq = 0;
+
+        void AddLineup((string Name, Category Category, decimal Price)[] lineup, Section section, string codePrefix)
+        {
+            foreach (var (name, category, price) in lineup)
+            {
+                var brand = brandCycle[seq % brandCycle.Length];
+                var bg = palette[seq % palette.Length];
+                var code = $"{codePrefix}-{1100 + seq:D4}";
+                var product = NewProduct(code, name, $"{name} — línea demo del catálogo.",
+                    section, category, brand, price, bg, Ascii(name));
+
+                var variantCount = 2 + (seq % 2); // 2 or 3 variants each
+                for (var i = 0; i < variantCount; i++)
+                {
+                    var color = colorNames[(seq + i) % colorNames.Length];
+                    var liters = i == 0 ? 1m : i == 1 ? 4m : 20m;
+                    var stock = (seq + i) % 6 == 0 ? 0 : 8 + (seq * 7 + i * 11) % 90; // some out of stock
+                    var variant = NewVariant(product, $"{code}-{i + 1}", color, liters, stock);
+                    if (stock > 0)
+                    {
+                        orderable.Add((variant, price));
+                    }
+                }
+
+                seq++;
+            }
+        }
+
+        AddLineup(new (string, Category, decimal)[]
+        {
+            ("Látex Interior Mate", latexInterior, 850m),
+            ("Látex Interior Satinado", latexInterior, 980m),
+            ("Látex Exterior Acrílico", latexExterior, 1350m),
+            ("Látex Exterior Elastomérico", latexExterior, 1620m),
+            ("Esmalte al Agua Satinado", esmaltes, 720m),
+            ("Esmalte Sintético Mate", esmaltes, 690m),
+            ("Barniz Marino", esmaltes, 1180m),
+            ("Impermeabilizante Fibrado", impermeabilizantes, 2450m),
+            ("Impermeabilizante Transitable", impermeabilizantes, 2890m),
+            ("Fondo Fijador al Agua", latex, 640m),
+            ("Pintura para Piscinas", latex, 1990m),
+            ("Pintura Antihongos", latexInterior, 1120m),
+            ("Cielorraso Blanco Mate", latexInterior, 760m),
+            ("Pintura para Pizarrón", esmaltes, 540m),
+            ("Enduido Exterior", latexExterior, 610m),
+            ("Sellador Acrílico", impermeabilizantes, 830m),
+        }, casa, "PIN");
+
+        AddLineup(new (string, Category, decimal)[]
+        {
+            ("Laca Acrílica Automotriz", lacas, 1690m),
+            ("Primer Antióxido Automotriz", lacas, 940m),
+            ("Masilla Plástica Bicomponente", lacas, 720m),
+            ("Barniz 2K Rápido", barnices, 2050m),
+            ("Barniz Poliuretánico Mate", barnices, 1870m),
+            ("Aerosol Alta Temperatura", aerosoles, 480m),
+            ("Aerosol Imprimación Gris", aerosoles, 450m),
+            ("Aerosol Negro Mate", aerosoles, 420m),
+            ("Antióxido Cromato", lacas, 690m),
+            ("Diluyente Universal", barnices, 380m),
+            ("Pulimento Restaurador", barnices, 560m),
+            ("Cera Protectora para Autos", barnices, 640m),
+        }, automotriz, "AUT");
+
+        // More customers, each with an order in a different state (Paid / Delivered /
+        // PaymentPending / Processing / Cancelled / Shipped) + payment (+ invoice where paid).
+        var buyers = new (string Email, string Name)[]
+        {
+            ("juan.perez@demo.uy", "Juan Pérez"),
+            ("ana.rodriguez@demo.uy", "Ana Rodríguez"),
+            ("lucia.fernandez@demo.uy", "Lucía Fernández"),
+            ("diego.martinez@demo.uy", "Diego Martínez"),
+            ("sofia.gomez@demo.uy", "Sofía Gómez"),
+            ("pablo.silva@demo.uy", "Pablo Silva"),
+        };
+        var orderFlow = new (OrderStatus Status, PaymentStatus Pay, bool Invoice)[]
+        {
+            (OrderStatus.Paid, PaymentStatus.Approved, true),
+            (OrderStatus.Delivered, PaymentStatus.Approved, true),
+            (OrderStatus.PaymentPending, PaymentStatus.Pending, false),
+            (OrderStatus.Processing, PaymentStatus.Approved, true),
+            (OrderStatus.Cancelled, PaymentStatus.Rejected, false),
+            (OrderStatus.Shipped, PaymentStatus.Approved, true),
+        };
+        var providers = new[] { "MercadoPago", "dLocal" };
+
+        for (var b = 0; b < buyers.Length; b++)
+        {
+            var buyer = new Customer
+            {
+                Id = Guid.NewGuid(),
+                Email = buyers[b].Email,
+                FullName = buyers[b].Name,
+                Role = CustomerRole.Customer,
+                PasswordHash = string.Empty,
+            };
+            buyer.PasswordHash = hasher.Hash(buyer, "Demo1234!");
+            db.Customers.Add(buyer);
+
+            var (status, pay, withInvoice) = orderFlow[b % orderFlow.Length];
+
+            var lineCount = 1 + (b % 3);
+            var lines = new List<(Variant Variant, decimal Unit, int Qty)>();
+            for (var k = 0; k < lineCount && orderable.Count > 0; k++)
+            {
+                var pick = orderable[(b * 7 + k * 13) % orderable.Count];
+                lines.Add((pick.Variant, pick.Unit, 1 + ((b + k) % 3)));
+            }
+
+            var sub = lines.Sum(l => l.Unit * l.Qty);
+            var discPct = b % 2 == 0 ? 0.10m : 0m;
+            var disc = decimal.Round(sub * discPct, 2);
+            var factor = sub > 0 ? (sub - disc) / sub : 0m;
+            var tax = lines.Sum(l => decimal.Round(l.Unit * l.Qty * factor * 0.22m, 2));
+
+            var ord = new Order
+            {
+                Id = Guid.NewGuid(),
+                CustomerId = buyer.Id,
+                Status = status,
+                Subtotal = decimal.Round(sub, 2),
+                Discount = disc,
+                TaxTotal = decimal.Round(tax, 2),
+                Total = decimal.Round((sub - disc) + tax, 2),
+                PlacedAt = now.AddDays(-(b + 1) * 2),
+                DeliveryMethod = b % 2 == 0 ? DeliveryMethod.Delivery : DeliveryMethod.Pickup,
+                ContactPhone = $"09{b}1234{b}{b}",
+                ShippingAddress = b % 2 == 0 ? $"Calle Demo {1000 + b}" : null,
+                ShippingCity = b % 2 == 0 ? "Montevideo" : null,
+            };
+            db.Orders.Add(ord);
+            foreach (var l in lines)
+            {
+                db.OrderItems.Add(new OrderItem
+                {
+                    Id = Guid.NewGuid(),
+                    OrderId = ord.Id,
+                    VariantId = l.Variant.Id,
+                    Quantity = l.Qty,
+                    UnitPriceAtPurchase = l.Unit,
+                });
+            }
+            db.Payments.Add(new Payment
+            {
+                Id = Guid.NewGuid(),
+                OrderId = ord.Id,
+                Provider = providers[b % providers.Length],
+                ProviderReference = $"{providers[b % providers.Length].ToUpperInvariant()}-DEMO-{1000 + b}",
+                Status = pay,
+                Amount = ord.Total,
+            });
+            if (withInvoice)
+            {
+                db.Invoices.Add(new Invoice
+                {
+                    Id = Guid.NewGuid(),
+                    OrderId = ord.Id,
+                    Status = InvoiceStatus.Emitted,
+                    CfeReference = $"e-Ticket Serie A N° {2000 + b}",
+                });
+            }
+        }
 
         await db.SaveChangesAsync();
     }

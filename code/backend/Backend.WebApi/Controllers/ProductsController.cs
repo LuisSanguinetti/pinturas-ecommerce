@@ -21,7 +21,7 @@ public class ProductsController(IProductService productService) : ControllerBase
     {
         var result = await productService.ListAsync(sectionId, categoryId, brandId, q, page, pageSize);
         return Ok(new PagedResponse<ProductResponse>(
-            result.Items.Select(l => ToResponse(l.Product, l.MinPrice)).ToList(),
+            result.Items.Select(l => ToResponse(l.Product, l.MinPrice, l.PromoPrice, l.PromoName)).ToList(),
             result.Page, result.PageSize, result.Total));
     }
 
@@ -90,10 +90,11 @@ public class ProductsController(IProductService productService) : ControllerBase
         return Ok(new InventoryResponse(inventory.VariantId, inventory.QuantityOnHand, inventory.QuantityReserved));
     }
 
-    private static ProductResponse ToResponse(Product product, decimal? minPrice = null) => new(
+    private static ProductResponse ToResponse(
+        Product product, decimal? minPrice = null, decimal? promoPrice = null, string? promoName = null) => new(
         product.Id, product.Code, product.Name, product.Description,
         product.SectionId, product.CategoryId, product.BrandId, product.BasePrice, product.IvaRate, product.ImesiRate,
-        product.ImageUrl, minPrice);
+        product.ImageUrl, minPrice, promoPrice, promoName);
 
     private static VariantResponse ToResponse(Variant variant) => new(
         variant.Id, variant.ProductId, variant.Sku, variant.Color, variant.SizeLiters, variant.PriceOverride);

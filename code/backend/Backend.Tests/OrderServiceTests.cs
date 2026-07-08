@@ -12,7 +12,10 @@ public class OrderServiceTests
 {
     private static OrderService CreateService(AppDbContext ctx)
     {
-        var promotionService = new PromotionService(TestDbContextFactory.Repo<Promotion>(ctx));
+        var promotionService = new PromotionService(
+            TestDbContextFactory.Repo<Promotion>(ctx),
+            TestDbContextFactory.Repo<PromotionTarget>(ctx),
+            TestDbContextFactory.Repo<Category>(ctx));
         return new OrderService(
             TestDbContextFactory.Repo<Order>(ctx),
             TestDbContextFactory.Repo<OrderItem>(ctx),

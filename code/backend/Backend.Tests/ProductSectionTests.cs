@@ -1,4 +1,5 @@
 using Backend.BusinessLogic.Catalog;
+using Backend.BusinessLogic.Promotions;
 using Backend.Domain.Entities;
 
 namespace Backend.Tests;
@@ -9,7 +10,11 @@ public class ProductSectionTests
         => new(
             TestDbContextFactory.Repo<Product>(ctx),
             TestDbContextFactory.Repo<Variant>(ctx),
-            TestDbContextFactory.Repo<Inventory>(ctx));
+            TestDbContextFactory.Repo<Inventory>(ctx),
+            new PromotionService(
+                TestDbContextFactory.Repo<Promotion>(ctx),
+                TestDbContextFactory.Repo<PromotionTarget>(ctx),
+                TestDbContextFactory.Repo<Category>(ctx)));
 
     [Fact]
     public async Task List_FiltersBySection()
