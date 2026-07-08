@@ -244,6 +244,20 @@ public class OrderService(
                 await FulfillStockAsync(item.VariantId, item.Quantity);
             }
         }
+        else if (newStatus == OrderStatus.Refunded)
+        {
+            // Bookkeeping only: the actual money return is done MANUALLY in the payment
+            // provider (Mercado Pago / dLocal) — there is no automated refund. We mark the
+            // payment row so our records match. Stock is intentionally NOT auto-returned
+            // (restock vs. return-to-supplier is a business decision).
+            var payment = (await payments.FindAsync(p => p.OrderId == orderId)).FirstOrDefault();
+            if (payment is not null)
+            {
+                payment.Status = PaymentStatus.Refunded;
+                payments.Update(payment);
+                await payments.SaveChangesAsync();
+            }
+        }
 
         orders.Update(order);
         await orders.SaveChangesAsync();

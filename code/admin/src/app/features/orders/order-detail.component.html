@@ -88,6 +88,11 @@
         <button class="secondary" (click)="changeStatus(s)" [disabled]="busy()">{{ statusLabel(s) }}</button>
       }
     </div>
+    <p class="muted" style="font-size: 0.8rem; margin-top: 0.5rem">
+      ⚠️ "Reembolsado" no devuelve el dinero automáticamente: hacé el reembolso en Mercado
+      Pago / dLocal y luego marcá el estado. Solo cambia el estado y marca el pago como
+      reembolsado; el stock no se repone.
+    </p>
   </div>
 } @else if (!error()) {
   <p class="muted">Cargando…</p>

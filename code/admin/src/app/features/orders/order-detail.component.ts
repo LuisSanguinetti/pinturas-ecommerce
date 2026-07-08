@@ -86,6 +86,19 @@ export class OrderDetailComponent implements OnInit {
     if (!order) {
       return;
     }
+    // Refunds are NOT processed automatically — warn before flipping the status so the
+    // admin doesn't assume the money was returned.
+    if (
+      status === OrderStatus.Refunded &&
+      !confirm(
+        'El reembolso NO se procesa automáticamente.\n\n' +
+          'Devolvé el dinero manualmente en Mercado Pago / dLocal y recién después marcá ' +
+          'el pedido como reembolsado. Esto solo cambia el estado y marca el pago como ' +
+          'reembolsado; el stock no se repone.\n\n¿Ya hiciste el reembolso y querés continuar?',
+      )
+    ) {
+      return;
+    }
     this.busy.set(true);
     this.service.updateStatus(order.id, status).subscribe({
       next: (o) => {
