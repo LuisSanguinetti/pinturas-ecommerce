@@ -20,10 +20,16 @@ public sealed class PromotionEvaluator
     private readonly List<(Promotion Promotion, List<PromotionTarget> Targets)> _promotions;
     private readonly Dictionary<Guid, Guid?> _categoryParent;
 
+    // Hard ceiling on total discount as a fraction of the line net (from config).
+    // Defense-in-depth so stacked promotions can never bring an item below this floor
+    // (e.g. 1.0 = up to free; 0.6 = at most 60% off). Belt to the always-on 0..net clamp.
+    private readonly decimal _maxDiscountFraction;
+
     internal PromotionEvaluator(
         IReadOnlyList<Promotion> active,
         IReadOnlyList<PromotionTarget> targets,
-        Dictionary<Guid, Guid?> categoryParent)
+        Dictionary<Guid, Guid?> categoryParent,
+        decimal maxDiscountFraction = 1m)
     {
         var byPromotion = targets
             .GroupBy(t => t.PromotionId)
@@ -33,6 +39,7 @@ public sealed class PromotionEvaluator
             .Select(p => (p, byPromotion.TryGetValue(p.Id, out var t) ? t : new List<PromotionTarget>()))
             .ToList();
         _categoryParent = categoryParent;
+        _maxDiscountFraction = Math.Clamp(maxDiscountFraction, 0m, 1m);
     }
 
     // Total discount for a line, given its net (unit * qty). Best non-stackable + all stackable.
@@ -65,7 +72,7 @@ public sealed class PromotionEvaluator
             }
         }
 
-        return Math.Clamp(bestNonStackable + stackableSum, 0m, lineNet);
+        return Math.Clamp(bestNonStackable + stackableSum, 0m, lineNet * _maxDiscountFraction);
     }
 
     // For a listing badge: the total discount + discounted price, named after the

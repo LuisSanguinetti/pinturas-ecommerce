@@ -1,13 +1,15 @@
 using Backend.DataAccess.Repositories;
 using Backend.Domain.Entities;
 using Backend.Domain.Enums;
+using Microsoft.Extensions.Configuration;
 
 namespace Backend.BusinessLogic.Promotions;
 
 public class PromotionService(
     IRepository<Promotion> promotions,
     IRepository<PromotionTarget> promotionTargets,
-    IRepository<Category> categories) : IPromotionService
+    IRepository<Category> categories,
+    IConfiguration configuration) : IPromotionService
 {
     // Builds an evaluator over currently-active promotions + their targets + the
     // category hierarchy. Reused across many products without more DB round-trips.
@@ -19,7 +21,18 @@ public class PromotionService(
         var targets = await promotionTargets.FindAsync(t => activeIds.Contains(t.PromotionId));
         var allCategories = await categories.GetAllAsync();
         var parentMap = allCategories.ToDictionary(c => c.Id, c => c.ParentCategoryId);
-        return new PromotionEvaluator(active, targets, parentMap);
+
+        // Optional business cap on total stacked discount (default 100 = up to free).
+        // Set Promotions:MaxDiscountPercent (e.g. 60) to stop misconfigured stacking
+        // from ever making items too cheap.
+        var maxPercent = decimal.TryParse(
+            configuration["Promotions:MaxDiscountPercent"],
+            System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var configured)
+            ? configured
+            : 100m;
+        return new PromotionEvaluator(active, targets, parentMap, maxPercent / 100m);
     }
 
     public async Task<IReadOnlyList<Promotion>> ListActiveAsync()

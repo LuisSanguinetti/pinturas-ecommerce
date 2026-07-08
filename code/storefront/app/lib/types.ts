@@ -65,6 +65,8 @@ export interface CartItem {
   unitPrice: number;
   quantity: number;
   imageUrl: string | null;
+  // Active-promotion discount for this line; paid = unitPrice*quantity - lineDiscount.
+  lineDiscount: number;
 }
 
 export interface Cart {

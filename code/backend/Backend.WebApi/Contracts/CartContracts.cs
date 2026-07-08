@@ -14,6 +14,8 @@ public record CartItemResponse(
     string VariantLabel,
     decimal UnitPrice,
     int Quantity,
-    string? ImageUrl);
+    string? ImageUrl,
+    // Active-promotion discount for this line; paid = UnitPrice*Quantity - LineDiscount.
+    decimal LineDiscount);
 
 public record CartResponse(Guid Id, Guid CartToken, IReadOnlyList<CartItemResponse> Items);

@@ -12,7 +12,9 @@ public record CartLine(
     string VariantLabel,
     decimal UnitPrice,
     int Quantity,
-    string? ImageUrl);
+    string? ImageUrl,
+    // Total active-promotion discount for this line (UnitPrice*Quantity - LineDiscount = paid).
+    decimal LineDiscount);
 
 public record CartView(Cart Cart, IReadOnlyList<CartLine> Items);
 

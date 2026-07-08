@@ -1,3 +1,4 @@
+using Backend.BusinessLogic.Promotions;
 using Backend.DataAccess.Repositories;
 using Backend.Domain.Entities;
 
@@ -9,7 +10,8 @@ public class CartService(
     IRepository<Variant> variants,
     IRepository<Product> products,
     IRepository<Inventory> inventories,
-    IUnitOfWork unitOfWork) : ICartService
+    IUnitOfWork unitOfWork,
+    IPromotionService promotionService) : ICartService
 {
     public async Task<CartView> GetOrCreateCartAsync(Guid? customerId, Guid? cartToken)
     {
@@ -220,6 +222,7 @@ public class CartService(
     {
         var items = await cartItems.FindAsync(ci => ci.CartId == cart.Id);
         var lines = new List<CartLine>(items.Count);
+        var promotions = await promotionService.BuildEvaluatorAsync();
 
         foreach (var item in items)
         {
@@ -229,6 +232,11 @@ public class CartService(
             var unitPrice = variant?.PriceOverride ?? product?.BasePrice ?? 0m;
             var label = variant is not null ? $"{variant.Color} · {variant.SizeLiters} L" : string.Empty;
 
+            var lineDiscount = product is not null
+                ? promotions.LineDiscount(
+                    product.SectionId, product.CategoryId, product.BrandId, product.Id, unitPrice * item.Quantity)
+                : 0m;
+
             lines.Add(new CartLine(
                 item.Id,
                 item.VariantId,
@@ -237,7 +245,8 @@ public class CartService(
                 label,
                 unitPrice,
                 item.Quantity,
-                product?.ImageUrl));
+                product?.ImageUrl,
+                decimal.Round(lineDiscount, 2)));
         }
 
         return new CartView(cart, lines);

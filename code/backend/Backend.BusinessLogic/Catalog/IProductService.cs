@@ -16,6 +16,9 @@ public interface IProductService
 {
     Task<PagedResult<ProductListing>> ListAsync(Guid? sectionId, Guid? categoryId, Guid? brandId, string? search, int page, int pageSize);
     Task<Product> GetByIdAsync(Guid id);
+
+    // Single-product listing (min price + any active promotion) for the detail page.
+    Task<ProductListing> GetListingAsync(Guid id);
     Task<Product> CreateAsync(string code, string name, string? description, Guid? sectionId, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl);
     Task<Product> UpdateAsync(Guid id, string name, string? description, Guid? sectionId, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl);
     Task DeleteAsync(Guid id);

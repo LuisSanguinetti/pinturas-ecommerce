@@ -14,7 +14,8 @@ public class ProductSectionTests
             new PromotionService(
                 TestDbContextFactory.Repo<Promotion>(ctx),
                 TestDbContextFactory.Repo<PromotionTarget>(ctx),
-                TestDbContextFactory.Repo<Category>(ctx)));
+                TestDbContextFactory.Repo<Category>(ctx),
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()));
 
     [Fact]
     public async Task List_FiltersBySection()

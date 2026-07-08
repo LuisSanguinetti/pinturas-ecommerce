@@ -1,6 +1,7 @@
 using Backend.BusinessLogic.Promotions;
 using Backend.Domain.Entities;
 using Backend.Domain.Enums;
+using Microsoft.Extensions.Configuration;
 
 namespace Backend.Tests;
 
@@ -10,7 +11,8 @@ public class PromotionServiceTests
         => new(
             TestDbContextFactory.Repo<Promotion>(ctx),
             TestDbContextFactory.Repo<PromotionTarget>(ctx),
-            TestDbContextFactory.Repo<Category>(ctx));
+            TestDbContextFactory.Repo<Category>(ctx),
+            new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
 
     private static Promotion Active(DiscountType type, decimal value) => new()
     {
@@ -101,5 +103,26 @@ public class PromotionServiceTests
         var evaluator = await CreateService(ctx).BuildEvaluatorAsync();
 
         Assert.Equal(50m, evaluator.LineDiscount(null, null, null, Guid.NewGuid(), 50m));
+    }
+
+    [Fact]
+    public async Task MaxDiscountPercent_CapsTotalDiscount()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        ctx.Promotions.Add(Active(DiscountType.Percentage, 100m)); // 100% off
+        await ctx.SaveChangesAsync();
+
+        var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Promotions:MaxDiscountPercent"] = "60" })
+            .Build();
+        var service = new PromotionService(
+            TestDbContextFactory.Repo<Promotion>(ctx),
+            TestDbContextFactory.Repo<PromotionTarget>(ctx),
+            TestDbContextFactory.Repo<Category>(ctx),
+            config);
+        var evaluator = await service.BuildEvaluatorAsync();
+
+        // 100% nominal, but the configured 60% cap wins.
+        Assert.Equal(60m, evaluator.LineDiscount(null, null, null, Guid.NewGuid(), 100m));
     }
 }

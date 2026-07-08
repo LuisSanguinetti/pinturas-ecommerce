@@ -82,5 +82,6 @@ public class CartController(ICartService cartService, ISessionService sessionSer
         view.Cart.Id,
         view.Cart.SessionToken,
         view.Items.Select(i => new CartItemResponse(
-            i.ItemId, i.VariantId, i.ProductId, i.ProductName, i.VariantLabel, i.UnitPrice, i.Quantity, i.ImageUrl)).ToList());
+            i.ItemId, i.VariantId, i.ProductId, i.ProductName, i.VariantLabel, i.UnitPrice, i.Quantity,
+            i.ImageUrl, i.LineDiscount)).ToList());
 }

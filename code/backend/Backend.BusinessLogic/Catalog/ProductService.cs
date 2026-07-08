@@ -55,6 +55,18 @@ public class ProductService(
     public async Task<Product> GetByIdAsync(Guid id)
         => await products.GetByIdAsync(id) ?? throw new KeyNotFoundException($"Product '{id}' not found.");
 
+    public async Task<ProductListing> GetListingAsync(Guid id)
+    {
+        var product = await GetByIdAsync(id);
+        var productVariants = await variants.FindAsync(v => v.ProductId == id);
+        var prices = productVariants.Select(v => v.PriceOverride ?? product.BasePrice).ToList();
+        var minPrice = prices.Count > 0 ? prices.Min() : product.BasePrice;
+
+        var promotions = await promotionService.BuildEvaluatorAsync();
+        var match = promotions.Evaluate(product.SectionId, product.CategoryId, product.BrandId, product.Id, minPrice);
+        return new ProductListing(product, minPrice, match?.DiscountedPrice, match?.PromotionName);
+    }
+
     public async Task<Product> CreateAsync(string code, string name, string? description, Guid? sectionId, Guid? categoryId, Guid? brandId, decimal basePrice, decimal ivaRate, decimal imesiRate, string? imageUrl)
     {
         var existing = await products.FindAsync(p => p.Code == code);

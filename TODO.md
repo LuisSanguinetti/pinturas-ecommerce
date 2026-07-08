@@ -4,21 +4,16 @@
 > correctness audit **and the fixes applied right after it**. Backend builds clean,
 > 65/65 tests pass, admin builds clean, all fixes verified against the live stack.
 >
-> Shipped in this pass (now removed): S1 CSRF Origin/Referer guard, S2 login timing
-> equalization, N5 sitemap paging, N6 cart-merge stock clamp, A4 atomic purge,
-> #20 audit actor-IP + correlation-id, JSON-LD XSS escaping. Earlier: cookie auth,
-> targeted promotions + per-line discounts (ADR 0004), refund warning + payment
-> marked Refunded, Spanish admin, demo seed, search index, migration lock, etc.
+> Shipped so far (now removed): S1 CSRF Origin/Referer guard, S2 login timing
+> equalization, S3 config discount cap, N5 sitemap paging, N6 cart-merge stock
+> clamp, A4 atomic purge, #20 audit actor-IP + correlation-id, R1 refund releases
+> pre-shipment stock + warns, P2 cart/checkout discount preview, P3 product-detail
+> antes/ahora, JSON-LD XSS escaping, targeted promotions + per-line discounts
+> (ADR 0004), cookie auth, Spanish admin, demo seed, search index, migration lock.
 
 ---
 
 ## 🔒 Security — remaining open
-
-### S3. Admin can stack promotions to 100% (business guard, optional)
-Customer exploits are blocked (server-side prices, per-line cap, anti-Columbia
-tests). But an admin creating stackable promos summing ≥100% makes items free
-($0 — never negative). If undesired: warn in the admin promo form or add a config
-cap (e.g. max total discount %). Not a customer-facing hole.
 
 ### S4. Webhook signature verification — at payment-integration time
 `POST /api/payments/webhook` returns 501 while stubbed (safe). When the real
@@ -38,31 +33,26 @@ ownership, orders owner-or-admin, admin endpoints role-gated, importer admin-onl
 + 20k-row cap · prices/discounts 100% server-side, per-line discount capped (no
 negative totals; 2 anti-Columbia tests) · overselling guarded (xmin + reserve/
 compensate) · EF LINQ only · ProblemDetails hides infra errors · rate limits
-300/min + 10/min auth · React/Angular auto-escape (+ JSON-LD now escaped) · no
+300/min + 10/min auth · React/Angular auto-escape (+ JSON-LD now escaped) ·
+**config discount cap (`Promotions:MaxDiscountPercent`, default 100)** · no
 secrets committed; prod refuses the placeholder admin password.
 
----
-
-## 🔧 Correctness — remaining open
-
-### R1. Refund does not restock inventory — needs a client decision
-Marking `Refunded` now warns the admin and flips the Payment row, but stock is
-NOT returned. Ask the client: do refunded goods come back sellable (→ restock) or
-not (damaged/return-to-supplier)? Then implement or close.
+Note: **R1 resolved** — refund from Paid releases the reservation (verified:
+checkout reserved 3 → refund → 0); refund AFTER shipment stays a manual stock
+call by design (admin is warned). Nothing open on correctness.
 
 ---
 
-## 🎯 Promotions — follow-ups (ADR 0004 phase 2+; core DONE)
+## 🎯 Promotions — follow-ups (ADR 0004 phase 2+; core + storefront DONE)
 
 - **P1. Admin UI for promotion targets.** Engine supports Section/Category/Brand/
   Product targets, but the admin form still only creates store-wide promos; targets
-  are seed-only today. Next natural step (also where S3's guard would live).
-- **P2. Discount preview in cart/checkout.** Listings show antes/ahora and the
-  order stores per-line discounts; the cart/checkout page doesn't preview the
-  discount before confirming.
-- **P3. Product detail page antes/ahora.** Only listing cards show it today.
+  are seed-only today. The one substantial promotions piece left — needs backend
+  (targets in Promotion request/response + service CRUD) + an Angular target picker.
 - **P4. Coupons (`Code`), conditions (min subtotal/qty), usage limits.** Reserved
-  in the ADR; not built. Revisit S3 when coupons land.
+  in the ADR; not built — larger phase-2 feature.
+- (Done: listing antes/ahora, product-detail antes/ahora, cart + checkout discount
+  preview, per-line discount stored on orders, config max-discount cap.)
 
 ---
 
@@ -101,7 +91,11 @@ idempotent webhook (501 stub). When credentials/method arrive:
 
 ## Suggested order (unblocked)
 
-1. P1 admin promotion-targets UI (+ fold in S3 guard) — makes promotions client-
-   manageable; then P2 cart discount preview.
-2. R1 — one question to the client, then trivial to implement/close.
+1. **P1 admin promotion-targets UI** — the one remaining non-blocked feature; lets
+   the client create category/brand/product promos (today seed-only).
+2. **P4 coupons** — if the client wants codes/conditions (bigger; after P1).
 3. V3-17 emails once a provider is chosen (unblocks full password reset).
+
+Everything else open is blocked on the client/provider (payments method + webhook
+signature S4, legal text, email provider, CFE, images bucket, analytics, shipping)
+or is a document-only ops note (S5).

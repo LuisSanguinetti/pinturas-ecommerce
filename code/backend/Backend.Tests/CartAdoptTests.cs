@@ -12,7 +12,12 @@ public class CartAdoptTests
             TestDbContextFactory.Repo<Variant>(ctx),
             TestDbContextFactory.Repo<Product>(ctx),
             TestDbContextFactory.Repo<Inventory>(ctx),
-            new Backend.DataAccess.Repositories.UnitOfWork(ctx));
+            new Backend.DataAccess.Repositories.UnitOfWork(ctx),
+            new Backend.BusinessLogic.Promotions.PromotionService(
+                TestDbContextFactory.Repo<Promotion>(ctx),
+                TestDbContextFactory.Repo<PromotionTarget>(ctx),
+                TestDbContextFactory.Repo<Category>(ctx),
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()));
 
     [Fact]
     public async Task Adopt_MovesAnonymousItemsToCustomerCart_AndMergesQuantities()

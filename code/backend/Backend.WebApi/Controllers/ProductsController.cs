@@ -27,7 +27,10 @@ public class ProductsController(IProductService productService) : ControllerBase
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ProductResponse>> GetById(Guid id)
-        => Ok(ToResponse(await productService.GetByIdAsync(id)));
+    {
+        var listing = await productService.GetListingAsync(id);
+        return Ok(ToResponse(listing.Product, listing.MinPrice, listing.PromoPrice, listing.PromoName));
+    }
 
     [HttpPost]
     [ServiceFilter(typeof(AdminAuthFilter))]

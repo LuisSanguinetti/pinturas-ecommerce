@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getProduct, getVariants } from '../../lib/api';
 import { AddToCart } from '../../components/AddToCart';
+import { formatPrice } from '../../lib/format';
 
 type Params = { id: string };
 
@@ -69,6 +70,32 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
         <span className="text-xs uppercase tracking-wide text-zinc-400">{product.code}</span>
         <h1 className="text-2xl font-bold text-zinc-900">{product.name}</h1>
         {product.description && <p className="text-zinc-600">{product.description}</p>}
+
+        {(() => {
+          const price = product.minPrice ?? product.basePrice;
+          const hasPromo = product.promoPrice != null && product.promoPrice < price;
+          if (!hasPromo) {
+            return <span className="text-2xl font-bold text-zinc-900">desde {formatPrice(price)}</span>;
+          }
+          const promo = product.promoPrice as number;
+          const percentOff = Math.round((1 - promo / price) * 100);
+          return (
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+                  -{percentOff}%
+                </span>
+                {product.promoName && (
+                  <span className="text-sm font-medium text-red-600">{product.promoName}</span>
+                )}
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-lg text-zinc-400 line-through">desde {formatPrice(price)}</span>
+                <span className="text-2xl font-bold text-red-600">desde {formatPrice(promo)}</span>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="mt-2 border-t border-zinc-200 pt-4">
           <AddToCart product={product} variants={variants} />

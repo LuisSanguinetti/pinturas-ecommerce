@@ -13,6 +13,8 @@ export default function CartPage() {
 
   const items = cart?.items ?? [];
   const subtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+  const discountTotal = items.reduce((sum, i) => sum + (i.lineDiscount ?? 0), 0);
+  const afterDiscount = subtotal - discountTotal;
 
   if (items.length === 0) {
     return (
@@ -57,8 +59,21 @@ export default function CartPage() {
               className="w-20 rounded-md border border-zinc-300 bg-white px-2 py-1.5"
             />
 
-            <div className="w-28 text-right font-semibold text-zinc-900">
-              {formatPrice(item.unitPrice * item.quantity)}
+            <div className="w-28 text-right">
+              {item.lineDiscount > 0 ? (
+                <>
+                  <div className="text-xs text-zinc-400 line-through">
+                    {formatPrice(item.unitPrice * item.quantity)}
+                  </div>
+                  <div className="font-semibold text-red-600">
+                    {formatPrice(item.unitPrice * item.quantity - item.lineDiscount)}
+                  </div>
+                </>
+              ) : (
+                <div className="font-semibold text-zinc-900">
+                  {formatPrice(item.unitPrice * item.quantity)}
+                </div>
+              )}
             </div>
 
             <button onClick={() => removeItem(item.id)} className="text-sm text-red-600 hover:text-red-700">
@@ -68,9 +83,13 @@ export default function CartPage() {
         ))}
       </div>
 
-      <div className="flex flex-col items-end gap-3 border-t border-zinc-200 pt-4">
-        <div className="text-lg">
-          Subtotal: <span className="font-bold">{formatPrice(subtotal)}</span>
+      <div className="flex flex-col items-end gap-1 border-t border-zinc-200 pt-4">
+        <div className="text-sm text-zinc-500">Subtotal: {formatPrice(subtotal)}</div>
+        {discountTotal > 0 && (
+          <div className="text-sm font-medium text-red-600">Descuento: −{formatPrice(discountTotal)}</div>
+        )}
+        <div className="mb-2 text-lg">
+          Total: <span className="font-bold">{formatPrice(afterDiscount)}</span>
           <span className="ml-2 text-sm text-zinc-500">(impuestos calculados en el checkout)</span>
         </div>
         <Link

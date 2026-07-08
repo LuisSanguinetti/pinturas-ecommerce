@@ -49,6 +49,7 @@ export default function CheckoutPage() {
 
   const items = cart?.items ?? [];
   const subtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+  const discountTotal = items.reduce((sum, i) => sum + (i.lineDiscount ?? 0), 0);
 
   if (items.length === 0) {
     return (
@@ -107,13 +108,32 @@ export default function CheckoutPage() {
               <span className="text-zinc-700">
                 {i.quantity} × {i.productName} <span className="text-zinc-400">({i.variantLabel})</span>
               </span>
-              <span className="font-medium">{formatPrice(i.unitPrice * i.quantity)}</span>
+              {i.lineDiscount > 0 ? (
+                <span className="font-medium">
+                  <span className="mr-2 text-zinc-400 line-through">{formatPrice(i.unitPrice * i.quantity)}</span>
+                  <span className="text-red-600">{formatPrice(i.unitPrice * i.quantity - i.lineDiscount)}</span>
+                </span>
+              ) : (
+                <span className="font-medium">{formatPrice(i.unitPrice * i.quantity)}</span>
+              )}
             </div>
           ))}
         </div>
-        <div className="mt-3 flex justify-between border-t border-zinc-200 pt-3">
-          <span className="text-zinc-600">Subtotal (sin impuestos)</span>
-          <span className="font-bold">{formatPrice(subtotal)}</span>
+        <div className="mt-3 flex flex-col gap-1 border-t border-zinc-200 pt-3">
+          <div className="flex justify-between text-sm text-zinc-500">
+            <span>Subtotal (sin impuestos)</span>
+            <span>{formatPrice(subtotal)}</span>
+          </div>
+          {discountTotal > 0 && (
+            <div className="flex justify-between text-sm font-medium text-red-600">
+              <span>Descuento por promociones</span>
+              <span>−{formatPrice(discountTotal)}</span>
+            </div>
+          )}
+          <div className="flex justify-between">
+            <span className="text-zinc-600">Total (sin impuestos)</span>
+            <span className="font-bold">{formatPrice(subtotal - discountTotal)}</span>
+          </div>
         </div>
       </div>
 

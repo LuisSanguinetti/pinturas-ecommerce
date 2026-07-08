@@ -227,6 +227,7 @@ public class OrderService(
     {
         var order = await GetByIdAsync(orderId);
         var items = await orderItems.FindAsync(oi => oi.OrderId == orderId);
+        var previousStatus = order.Status;
 
         OrderStateMachine.Transition(order, newStatus);
 
@@ -246,16 +247,27 @@ public class OrderService(
         }
         else if (newStatus == OrderStatus.Refunded)
         {
-            // Bookkeeping only: the actual money return is done MANUALLY in the payment
-            // provider (Mercado Pago / dLocal) — there is no automated refund. We mark the
-            // payment row so our records match. Stock is intentionally NOT auto-returned
-            // (restock vs. return-to-supplier is a business decision).
+            // The actual money return is done MANUALLY in the payment provider (Mercado
+            // Pago / dLocal) — there is no automated refund. We mark the payment row so our
+            // records match.
             var payment = (await payments.FindAsync(p => p.OrderId == orderId)).FirstOrDefault();
             if (payment is not null)
             {
                 payment.Status = PaymentStatus.Refunded;
                 payments.Update(payment);
                 await payments.SaveChangesAsync();
+            }
+
+            // Stock: if the order was refunded from Paid, the goods were only reserved and
+            // never shipped, so release the reservation back to sellable — unambiguously
+            // correct. Refunds AFTER shipment (Shipped/Delivered) are NOT auto-restocked:
+            // the goods physically left, and whether a return is resalable is a manual call.
+            if (previousStatus == OrderStatus.Paid)
+            {
+                foreach (var item in items)
+                {
+                    await ReleaseStockAsync(item.VariantId, item.Quantity);
+                }
             }
         }
 

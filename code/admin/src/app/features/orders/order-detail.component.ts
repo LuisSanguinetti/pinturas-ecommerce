@@ -93,8 +93,10 @@ export class OrderDetailComponent implements OnInit {
       !confirm(
         'El reembolso NO se procesa automáticamente.\n\n' +
           'Devolvé el dinero manualmente en Mercado Pago / dLocal y recién después marcá ' +
-          'el pedido como reembolsado. Esto solo cambia el estado y marca el pago como ' +
-          'reembolsado; el stock no se repone.\n\n¿Ya hiciste el reembolso y querés continuar?',
+          'el pedido como reembolsado. Esto cambia el estado y marca el pago como ' +
+          'reembolsado. Si el pedido todavía no fue enviado, el stock reservado se libera; ' +
+          'si ya fue enviado, el stock NO se repone automáticamente.\n\n' +
+          '¿Ya hiciste el reembolso y querés continuar?',
       )
     ) {
       return;
