@@ -2,23 +2,25 @@
   <h1>Promociones</h1>
 </div>
 
-<p class="muted">Descuentos para toda la tienda. La mejor promoción activa se aplica en el checkout.</p>
+<p class="muted">Descuentos para toda la tienda o para alcances específicos. Sin alcance = toda la tienda.</p>
 
 <div class="row" style="align-items: flex-start">
   <div class="panel" style="flex: 2">
     <table>
       <thead>
-        <tr><th>Nombre</th><th>Tipo</th><th>Valor</th><th>Comienza</th><th>Termina</th><th style="width: 140px"></th></tr>
+        <tr><th>Nombre</th><th>Tipo</th><th>Valor</th><th>Alcance</th><th>Acumulable</th><th>Comienza</th><th>Termina</th><th style="width: 140px"></th></tr>
       </thead>
       <tbody>
         @if (loading()) {
-          <tr><td colspan="6" class="muted">Cargando…</td></tr>
+          <tr><td colspan="8" class="muted">Cargando…</td></tr>
         } @else {
         @for (p of promotions(); track p.id) {
           <tr>
             <td>{{ p.name }}</td>
             <td><span class="badge">{{ typeLabel(p.discountType) }}</span></td>
             <td>{{ p.value }}</td>
+            <td>{{ scopeLabel(p) }}</td>
+            <td>{{ p.stackable ? 'Sí' : 'No' }}</td>
             <td>{{ p.startsAt | date: 'short' }}</td>
             <td>{{ p.endsAt | date: 'short' }}</td>
             <td class="actions">
@@ -27,7 +29,7 @@
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="6" class="muted">Aún no hay promociones.</td></tr>
+          <tr><td colspan="8" class="muted">Aún no hay promociones.</td></tr>
         }
         }
       </tbody>
@@ -59,6 +61,48 @@
     <div class="field">
       <label>Termina</label>
       <input type="datetime-local" formControlName="endsAt" />
+    </div>
+    <div class="field">
+      <label>
+        <input type="checkbox" formControlName="stackable" style="width: auto; margin-right: 0.35rem" />
+        Acumulable
+      </label>
+    </div>
+    <div class="field" [formGroup]="targetForm">
+      <label>Alcance</label>
+      <div class="row" style="align-items: flex-end">
+        <div class="field">
+          <select formControlName="targetType" (change)="onTargetTypeChange($any($event.target).value)">
+            <option [value]="PromotionTargetType.Section">Sección</option>
+            <option [value]="PromotionTargetType.Category">Categoría</option>
+            <option [value]="PromotionTargetType.Brand">Marca</option>
+            <option [value]="PromotionTargetType.Product">Producto</option>
+          </select>
+        </div>
+        <div class="field">
+          <select formControlName="targetId">
+            <option value="">— elegir —</option>
+            @for (item of targetOptions(currentTargetType()); track item.id) {
+              <option [value]="item.id">{{ item.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="field" style="flex: 0">
+          <button type="button" class="secondary" (click)="addTarget()">Agregar</button>
+        </div>
+      </div>
+      @if (selectedTargets().length) {
+        <div class="actions" style="flex-wrap: wrap; margin-top: 0.35rem">
+          @for (target of selectedTargets(); track target.targetType + '-' + target.targetId; let i = $index) {
+            <span class="badge">
+              {{ targetTypeLabel(target.targetType) }}: {{ targetLabel(target) }}
+              <button type="button" class="secondary" style="padding: 0.05rem 0.35rem; margin-left: 0.35rem" (click)="removeTarget(i)">×</button>
+            </span>
+          }
+        </div>
+      } @else {
+        <p class="muted" style="margin: 0.35rem 0 0">Aplica a toda la tienda.</p>
+      }
     </div>
     <div class="actions">
       <button type="submit" [disabled]="saving()">{{ editingId() ? 'Actualizar' : 'Crear' }}</button>

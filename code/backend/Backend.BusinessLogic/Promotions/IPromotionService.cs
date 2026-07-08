@@ -3,13 +3,30 @@ using Backend.Domain.Enums;
 
 namespace Backend.BusinessLogic.Promotions;
 
+public sealed record PromotionTargetInput(PromotionTargetType TargetType, Guid? TargetId);
+
 public interface IPromotionService
 {
     Task<IReadOnlyList<Promotion>> ListActiveAsync();
     Task<IReadOnlyList<Promotion>> ListAllAsync();
     Task<Promotion> GetByIdAsync(Guid id);
-    Task<Promotion> CreateAsync(string name, DiscountType discountType, decimal value, DateTime startsAt, DateTime endsAt);
-    Task<Promotion> UpdateAsync(Guid id, string name, DiscountType discountType, decimal value, DateTime startsAt, DateTime endsAt);
+    Task<Promotion> CreateAsync(
+        string name,
+        DiscountType discountType,
+        decimal value,
+        DateTime startsAt,
+        DateTime endsAt,
+        bool stackable,
+        IReadOnlyList<PromotionTargetInput> targets);
+    Task<Promotion> UpdateAsync(
+        Guid id,
+        string name,
+        DiscountType discountType,
+        decimal value,
+        DateTime startsAt,
+        DateTime endsAt,
+        bool stackable,
+        IReadOnlyList<PromotionTargetInput> targets);
     Task DeleteAsync(Guid id);
 
     // Builds a per-request evaluator that resolves targeted promotions per product/line

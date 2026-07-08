@@ -32,9 +32,19 @@ public class PromotionsController(IPromotionService promotionService) : Controll
         {
             return BadRequest($"'{(int)request.DiscountType}' is not a valid discount type.");
         }
+        if (!ValidateTargets(request.Targets, out var error))
+        {
+            return BadRequest(error);
+        }
 
         var promotion = await promotionService.CreateAsync(
-            request.Name, request.DiscountType, request.Value, request.StartsAt, request.EndsAt);
+            request.Name,
+            request.DiscountType,
+            request.Value,
+            request.StartsAt,
+            request.EndsAt,
+            request.Stackable,
+            ToInputs(request.Targets));
         return CreatedAtAction(nameof(GetById), new { id = promotion.Id }, ToResponse(promotion));
     }
 
@@ -46,9 +56,20 @@ public class PromotionsController(IPromotionService promotionService) : Controll
         {
             return BadRequest($"'{(int)request.DiscountType}' is not a valid discount type.");
         }
+        if (!ValidateTargets(request.Targets, out var error))
+        {
+            return BadRequest(error);
+        }
 
         return Ok(ToResponse(await promotionService.UpdateAsync(
-            id, request.Name, request.DiscountType, request.Value, request.StartsAt, request.EndsAt)));
+            id,
+            request.Name,
+            request.DiscountType,
+            request.Value,
+            request.StartsAt,
+            request.EndsAt,
+            request.Stackable,
+            ToInputs(request.Targets))));
     }
 
     [HttpDelete("{id:guid}")]
@@ -60,5 +81,37 @@ public class PromotionsController(IPromotionService promotionService) : Controll
     }
 
     private static PromotionResponse ToResponse(Promotion promotion) => new(
-        promotion.Id, promotion.Name, promotion.DiscountType, promotion.Value, promotion.StartsAt, promotion.EndsAt);
+        promotion.Id,
+        promotion.Name,
+        promotion.DiscountType,
+        promotion.Value,
+        promotion.StartsAt,
+        promotion.EndsAt,
+        promotion.Stackable,
+        promotion.Targets.Select(t => new PromotionTargetResponse(t.TargetType, t.TargetId)).ToList());
+
+    private static IReadOnlyList<PromotionTargetInput> ToInputs(IReadOnlyList<PromotionTargetRequest>? targets)
+        => targets?.Select(t => new PromotionTargetInput(t.TargetType, t.TargetId)).ToList()
+            ?? [];
+
+    private static bool ValidateTargets(IReadOnlyList<PromotionTargetRequest>? targets, out string error)
+    {
+        foreach (var target in targets ?? [])
+        {
+            if (!Enum.IsDefined(target.TargetType))
+            {
+                error = $"'{(int)target.TargetType}' is not a valid promotion target type.";
+                return false;
+            }
+
+            if (target.TargetType != Domain.Enums.PromotionTargetType.All && target.TargetId is null)
+            {
+                error = "TargetId is required for scoped promotion targets.";
+                return false;
+            }
+        }
+
+        error = string.Empty;
+        return true;
+    }
 }

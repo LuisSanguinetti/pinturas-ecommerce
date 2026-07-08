@@ -38,10 +38,12 @@ public class PromotionService(
     public async Task<IReadOnlyList<Promotion>> ListActiveAsync()
     {
         var now = DateTime.UtcNow;
-        return await promotions.FindAsync(p => p.StartsAt <= now && p.EndsAt >= now);
+        var active = await promotions.FindAsync(p => p.StartsAt <= now && p.EndsAt >= now);
+        return await AttachTargetsAsync(active);
     }
 
-    public Task<IReadOnlyList<Promotion>> ListAllAsync() => promotions.GetAllAsync();
+    public async Task<IReadOnlyList<Promotion>> ListAllAsync()
+        => await AttachTargetsAsync(await promotions.GetAllAsync());
 
     public async Task<decimal> CalculateBestDiscountAsync(decimal subtotal)
     {
@@ -69,14 +71,27 @@ public class PromotionService(
     }
 
     public async Task<Promotion> GetByIdAsync(Guid id)
-        => await promotions.GetByIdAsync(id) ?? throw new KeyNotFoundException($"Promotion '{id}' not found.");
+    {
+        var promotion = await promotions.GetByIdAsync(id)
+            ?? throw new KeyNotFoundException($"Promotion '{id}' not found.");
+        promotion.Targets = (await promotionTargets.FindAsync(t => t.PromotionId == id)).ToList();
+        return promotion;
+    }
 
-    public async Task<Promotion> CreateAsync(string name, DiscountType discountType, decimal value, DateTime startsAt, DateTime endsAt)
+    public async Task<Promotion> CreateAsync(
+        string name,
+        DiscountType discountType,
+        decimal value,
+        DateTime startsAt,
+        DateTime endsAt,
+        bool stackable,
+        IReadOnlyList<PromotionTargetInput> targets)
     {
         if (endsAt <= startsAt)
         {
             throw new ArgumentException("EndsAt must be after StartsAt.");
         }
+        ValidateTargets(targets);
 
         var promotion = new Promotion
         {
@@ -86,26 +101,52 @@ public class PromotionService(
             Value = value,
             StartsAt = startsAt,
             EndsAt = endsAt,
+            Stackable = stackable,
         };
 
         await promotions.AddAsync(promotion);
+        foreach (var target in ToEntities(promotion.Id, targets))
+        {
+            promotion.Targets.Add(target);
+            await promotionTargets.AddAsync(target);
+        }
+
         await promotions.SaveChangesAsync();
         return promotion;
     }
 
-    public async Task<Promotion> UpdateAsync(Guid id, string name, DiscountType discountType, decimal value, DateTime startsAt, DateTime endsAt)
+    public async Task<Promotion> UpdateAsync(
+        Guid id,
+        string name,
+        DiscountType discountType,
+        decimal value,
+        DateTime startsAt,
+        DateTime endsAt,
+        bool stackable,
+        IReadOnlyList<PromotionTargetInput> targets)
     {
         if (endsAt <= startsAt)
         {
             throw new ArgumentException("EndsAt must be after StartsAt.");
         }
+        ValidateTargets(targets);
 
-        var promotion = await GetByIdAsync(id);
+        var promotion = await promotions.GetByIdAsync(id)
+            ?? throw new KeyNotFoundException($"Promotion '{id}' not found.");
         promotion.Name = name;
         promotion.DiscountType = discountType;
         promotion.Value = value;
         promotion.StartsAt = startsAt;
         promotion.EndsAt = endsAt;
+        promotion.Stackable = stackable;
+
+        await promotionTargets.DeleteWhereAsync(t => t.PromotionId == id);
+        promotion.Targets.Clear();
+        foreach (var target in ToEntities(id, targets))
+        {
+            promotion.Targets.Add(target);
+            await promotionTargets.AddAsync(target);
+        }
 
         promotions.Update(promotion);
         await promotions.SaveChangesAsync();
@@ -118,4 +159,52 @@ public class PromotionService(
         promotions.Remove(promotion);
         await promotions.SaveChangesAsync();
     }
+
+    private async Task<IReadOnlyList<Promotion>> AttachTargetsAsync(IReadOnlyList<Promotion> source)
+    {
+        var ids = source.Select(p => p.Id).ToHashSet();
+        if (ids.Count == 0)
+        {
+            return source;
+        }
+
+        var targets = await promotionTargets.FindAsync(t => ids.Contains(t.PromotionId));
+        var byPromotion = targets
+            .GroupBy(t => t.PromotionId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        foreach (var promotion in source)
+        {
+            promotion.Targets = byPromotion.GetValueOrDefault(promotion.Id) ?? new List<PromotionTarget>();
+        }
+
+        return source;
+    }
+
+    private static void ValidateTargets(IReadOnlyList<PromotionTargetInput> targets)
+    {
+        foreach (var target in targets)
+        {
+            if (!Enum.IsDefined(target.TargetType))
+            {
+                throw new ArgumentException($"'{(int)target.TargetType}' is not a valid promotion target type.");
+            }
+
+            if (target.TargetType != PromotionTargetType.All && target.TargetId is null)
+            {
+                throw new ArgumentException("TargetId is required for scoped promotion targets.");
+            }
+        }
+    }
+
+    private static IEnumerable<PromotionTarget> ToEntities(
+        Guid promotionId,
+        IReadOnlyList<PromotionTargetInput> targets)
+        => targets.Select(t => new PromotionTarget
+        {
+            Id = Guid.NewGuid(),
+            PromotionId = promotionId,
+            TargetType = t.TargetType,
+            TargetId = t.TargetType == PromotionTargetType.All ? null : t.TargetId,
+        });
 }

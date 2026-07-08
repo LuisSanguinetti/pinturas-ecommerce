@@ -1,6 +1,7 @@
 using Backend.BusinessLogic.Promotions;
 using Backend.Domain.Entities;
 using Backend.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
 namespace Backend.Tests;
@@ -68,6 +69,67 @@ public class PromotionServiceTests
         await ctx.SaveChangesAsync();
 
         Assert.Equal(80m, await CreateService(ctx).CalculateBestDiscountAsync(80m));
+    }
+
+    [Fact]
+    public async Task Create_PersistsStackableAndTargets()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        var sectionId = Guid.NewGuid();
+        var service = CreateService(ctx);
+
+        var promotion = await service.CreateAsync(
+            "Casa",
+            DiscountType.Percentage,
+            15m,
+            DateTime.UtcNow.AddDays(-1),
+            DateTime.UtcNow.AddDays(1),
+            stackable: true,
+            [new PromotionTargetInput(PromotionTargetType.Section, sectionId)]);
+
+        var saved = await service.GetByIdAsync(promotion.Id);
+
+        Assert.True(saved.Stackable);
+        var target = Assert.Single(saved.Targets);
+        Assert.Equal(PromotionTargetType.Section, target.TargetType);
+        Assert.Equal(sectionId, target.TargetId);
+    }
+
+    [Fact]
+    public async Task Update_ReplacesTargets()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        var service = CreateService(ctx);
+        var oldCategoryId = Guid.NewGuid();
+        var newBrandId = Guid.NewGuid();
+
+        var promotion = await service.CreateAsync(
+            "Old",
+            DiscountType.Fixed,
+            20m,
+            DateTime.UtcNow.AddDays(-1),
+            DateTime.UtcNow.AddDays(1),
+            stackable: false,
+            [new PromotionTargetInput(PromotionTargetType.Category, oldCategoryId)]);
+
+        await service.UpdateAsync(
+            promotion.Id,
+            "New",
+            DiscountType.Percentage,
+            10m,
+            DateTime.UtcNow.AddDays(-2),
+            DateTime.UtcNow.AddDays(2),
+            stackable: true,
+            [new PromotionTargetInput(PromotionTargetType.Brand, newBrandId)]);
+
+        var saved = await service.GetByIdAsync(promotion.Id);
+
+        Assert.Equal("New", saved.Name);
+        Assert.True(saved.Stackable);
+        var target = Assert.Single(saved.Targets);
+        Assert.Equal(PromotionTargetType.Brand, target.TargetType);
+        Assert.Equal(newBrandId, target.TargetId);
+        Assert.Equal(1, await ctx.PromotionTargets.CountAsync());
     }
 
     // --- Anti-exploit (the "Columbia" infinite-stacking-to-free/negative bug) ---
