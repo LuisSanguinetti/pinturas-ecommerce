@@ -35,6 +35,7 @@ public static class DbInitializer
                 await db.Database.MigrateAsync();
                 await SeedSectionsAsync(db);
                 await SeedAdminAsync(app, db, services);
+                await SeedDemoDataAsync(app, db, services);
             }
             finally
             {
@@ -48,6 +49,21 @@ public static class DbInitializer
         await db.Database.MigrateAsync();
         await SeedSectionsAsync(db);
         await SeedAdminAsync(app, db, services);
+        await SeedDemoDataAsync(app, db, services);
+    }
+
+    // Development-only: fills every domain object with a demo catalog + a sample
+    // order so a fresh dev DB shows the whole system. Idempotent and never runs
+    // outside Development (see DemoDataSeeder).
+    private static async Task SeedDemoDataAsync(WebApplication app, AppDbContext db, IServiceProvider services)
+    {
+        if (!app.Environment.IsDevelopment())
+        {
+            return;
+        }
+
+        var hasher = services.GetRequiredService<IPasswordHasherService>();
+        await DemoDataSeeder.SeedAsync(db, hasher);
     }
 
     private static async Task SeedAdminAsync(WebApplication app, AppDbContext db, IServiceProvider services)
