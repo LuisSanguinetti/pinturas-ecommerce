@@ -99,8 +99,8 @@ public class PromotionService(
             Name = name,
             DiscountType = discountType,
             Value = value,
-            StartsAt = startsAt,
-            EndsAt = endsAt,
+            StartsAt = ToUtc(startsAt),
+            EndsAt = ToUtc(endsAt),
             Stackable = stackable,
         };
 
@@ -136,11 +136,19 @@ public class PromotionService(
         promotion.Name = name;
         promotion.DiscountType = discountType;
         promotion.Value = value;
-        promotion.StartsAt = startsAt;
-        promotion.EndsAt = endsAt;
+        promotion.StartsAt = ToUtc(startsAt);
+        promotion.EndsAt = ToUtc(endsAt);
         promotion.Stackable = stackable;
 
-        await promotionTargets.DeleteWhereAsync(t => t.PromotionId == id);
+        // Swap targets via the change tracker (not ExecuteDelete) so the whole update
+        // — remove old targets, add new, update the promotion — commits in ONE
+        // SaveChanges. Otherwise a failure could delete the targets without re-adding.
+        var existingTargets = await promotionTargets.FindAsync(t => t.PromotionId == id);
+        foreach (var existing in existingTargets)
+        {
+            promotionTargets.Remove(existing);
+        }
+
         promotion.Targets.Clear();
         foreach (var target in ToEntities(id, targets))
         {
@@ -180,6 +188,15 @@ public class PromotionService(
 
         return source;
     }
+
+    // Client-supplied dates may arrive as Local/Unspecified; Postgres `timestamptz`
+    // requires UTC. Normalize so a non-UTC date can't 500 the write.
+    private static DateTime ToUtc(DateTime value) => value.Kind switch
+    {
+        DateTimeKind.Utc => value,
+        DateTimeKind.Local => value.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(value, DateTimeKind.Utc),
+    };
 
     private static void ValidateTargets(IReadOnlyList<PromotionTargetInput> targets)
     {
