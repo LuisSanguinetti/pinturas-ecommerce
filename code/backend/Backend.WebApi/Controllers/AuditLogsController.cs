@@ -18,7 +18,9 @@ public class AuditLogsController(IAuditService auditService) : ControllerBase
     {
         var result = await auditService.ListAsync(page, pageSize);
         var items = result.Items
-            .Select(a => new AuditLogResponse(a.Id, a.Timestamp, a.ActorCustomerId, a.ActorEmail, a.Method, a.Path, a.StatusCode))
+            .Select(a => new AuditLogResponse(
+                a.Id, a.Timestamp, a.ActorCustomerId, a.ActorEmail, a.Method, a.Path, a.StatusCode,
+                a.ActorIp, a.CorrelationId))
             .ToList();
         return Ok(new PagedResponse<AuditLogResponse>(items, result.Page, result.PageSize, result.Total));
     }

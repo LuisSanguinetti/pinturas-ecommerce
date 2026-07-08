@@ -6,22 +6,23 @@
 
 <table>
   <thead>
-    <tr><th>Fecha</th><th>Administrador</th><th>Acción</th><th>Ruta</th><th>Estado</th></tr>
+    <tr><th>Fecha</th><th>Administrador</th><th>IP</th><th>Acción</th><th>Ruta</th><th>Estado</th></tr>
   </thead>
   <tbody>
     @if (loading()) {
-      <tr><td colspan="5" class="muted">Cargando…</td></tr>
+      <tr><td colspan="6" class="muted">Cargando…</td></tr>
     } @else {
       @for (e of entries(); track e.id) {
-        <tr>
+        <tr [title]="e.correlationId ? 'Correlation: ' + e.correlationId : ''">
           <td>{{ e.timestamp | date: 'medium' }}</td>
           <td>{{ e.actorEmail ?? '—' }}</td>
+          <td>{{ e.actorIp ?? '—' }}</td>
           <td><span class="badge">{{ e.method }}</span></td>
           <td>{{ e.path }}</td>
           <td>{{ e.statusCode }}</td>
         </tr>
       } @empty {
-        <tr><td colspan="5" class="muted">Aún no hay actividad.</td></tr>
+        <tr><td colspan="6" class="muted">Aún no hay actividad.</td></tr>
       }
     }
   </tbody>

@@ -1,6 +1,7 @@
 using Backend.BusinessLogic.Sessions;
 using Backend.DataAccess.Repositories;
 using Backend.Domain.Entities;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace Backend.BusinessLogic.Auth;
@@ -47,12 +48,28 @@ public class AuthService(
         return new AuthResult(token, customer);
     }
 
+    // A valid PBKDF2 hash of a throwaway password, verified when the email doesn't
+    // exist so login costs ~the same whether or not the account is real — closes the
+    // timing side-channel that would otherwise reveal which emails are registered.
+    private static readonly string DummyHash = new PasswordHasher<Customer>().HashPassword(
+        new Customer { Email = string.Empty, PasswordHash = string.Empty, FullName = string.Empty },
+        "not-a-real-password");
+
     public async Task<AuthResult> LoginAsync(string email, string password)
     {
         email = NormalizeEmail(email);
         var matches = await customers.FindAsync(c => c.Email == email);
         var customer = matches.FirstOrDefault();
-        if (customer is null || !passwordHasher.Verify(customer, password))
+
+        if (customer is null)
+        {
+            // Spend equivalent work verifying a dummy hash, then fail identically.
+            passwordHasher.Verify(
+                new Customer { Email = email, PasswordHash = DummyHash, FullName = string.Empty }, password);
+            throw new UnauthorizedAccessException("Invalid email or password.");
+        }
+
+        if (!passwordHasher.Verify(customer, password))
         {
             throw new UnauthorizedAccessException("Invalid email or password.");
         }

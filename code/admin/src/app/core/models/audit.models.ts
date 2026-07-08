@@ -6,4 +6,6 @@ export interface AuditLog {
   method: string;
   path: string;
   statusCode: number;
+  actorIp: string | null;
+  correlationId: string | null;
 }

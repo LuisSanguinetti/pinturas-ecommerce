@@ -19,4 +19,11 @@ public class AuditLog
     [MaxLength(500)]
     public required string Path { get; set; }
     public int StatusCode { get; set; }
+
+    // Client IP (honouring the forwarded-headers config) and a per-request correlation
+    // id, so an audited action can be tied back to the request logs.
+    [MaxLength(64)]
+    public string? ActorIp { get; set; }
+    [MaxLength(128)]
+    public string? CorrelationId { get; set; }
 }

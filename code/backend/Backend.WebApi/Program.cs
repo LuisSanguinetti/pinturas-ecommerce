@@ -122,6 +122,9 @@ if (app.Environment.IsDevelopment())
 app.UseHttpLogging();
 app.UseHttpsRedirection();
 app.UseCors(CorsPolicy);
+// CSRF guard for cookie-authenticated unsafe requests (runs after CORS so the
+// preflight is already handled).
+app.UseMiddleware<Backend.WebApi.Middleware.CsrfOriginMiddleware>();
 app.UseRateLimiter();
 app.MapControllers();
 

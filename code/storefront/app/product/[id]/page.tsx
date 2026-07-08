@@ -52,9 +52,10 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
 
   return (
     <div className="grid gap-8 md:grid-cols-2">
+      {/* Escape "<" so catalog text can never close the script tag (XSS). */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
       <div className="aspect-square overflow-hidden rounded-xl border border-zinc-200 bg-white">
         {product.imageUrl ? (

@@ -7,4 +7,6 @@ public record AuditLogResponse(
     string? ActorEmail,
     string Method,
     string Path,
-    int StatusCode);
+    int StatusCode,
+    string? ActorIp,
+    string? CorrelationId);

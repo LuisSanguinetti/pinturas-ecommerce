@@ -11,7 +11,8 @@ public class CartServiceTests
             TestDbContextFactory.Repo<CartItem>(ctx),
             TestDbContextFactory.Repo<Variant>(ctx),
             TestDbContextFactory.Repo<Product>(ctx),
-            TestDbContextFactory.Repo<Inventory>(ctx));
+            TestDbContextFactory.Repo<Inventory>(ctx),
+            new Backend.DataAccess.Repositories.UnitOfWork(ctx));
 
     [Fact]
     public async Task AddItem_WithinStock_AddsItem()

@@ -1,103 +1,107 @@
-# TODO — open items (consolidated 2026-07-07)
+# TODO — open items (consolidated 2026-07-08)
 
-> Everything from audits **v1–v3** and the **`feat/platform-upgrade`** branch that
-> was completed has been removed from this file — see git history for what shipped
-> (transactional checkout, reservations, rate limiting, ProblemDetails, cookie
-> auth, bulk deletes, search index, migration lock, payment seam + webhook stub,
-> importer, MaxLengths, CodeQL, Playwright + auth-filter tests, etc.).
-> Below is **only what is not done**, verified against the current code.
-
----
-
-## 🔧 Open — correctness / small
-
-### N5. Sitemap caps at 100 products
-`app/sitemap.ts` fetches one page (`pageSize: 100`, the API max). A catalog >100
-products silently drops the rest from SEO. Loop pages when the catalog grows.
-
-### N6. Cart merge skips the stock soft-check
-`AdoptAnonymousCartAsync` sums quantities without `EnsureStockAvailableAsync`, so
-a merged cart can exceed available stock. Checkout still blocks it (authoritative
-guard) — the shopper just finds out later. Low.
-
-### A4. Stale-cart purge is no longer atomic
-`CartService.PurgeAnonymousAsync` deletes items then carts as two separate
-`DeleteWhereAsync` (`ExecuteDeleteAsync`) statements. If the second fails, items
-are gone but carts remain — orphan risk, low for a cleanup job. Optional: wrap
-both in one transaction.
-
-### #20. Audit log lacks actor IP / correlation id
-Audit entries record the actor but no client IP or request correlation id —
-weakens traceability. (Pairs with N4 re: trustworthy client IPs.)
+> Completed work is removed — see git history. Reflects the 2026-07-08 security/
+> correctness audit **and the fixes applied right after it**. Backend builds clean,
+> 65/65 tests pass, admin builds clean, all fixes verified against the live stack.
+>
+> Shipped in this pass (now removed): S1 CSRF Origin/Referer guard, S2 login timing
+> equalization, N5 sitemap paging, N6 cart-merge stock clamp, A4 atomic purge,
+> #20 audit actor-IP + correlation-id, JSON-LD XSS escaping. Earlier: cookie auth,
+> targeted promotions + per-line discounts (ADR 0004), refund warning + payment
+> marked Refunded, Spanish admin, demo seed, search index, migration lock, etc.
 
 ---
 
-## 🔒 Open — security follow-ups
+## 🔒 Security — remaining open
 
-### CSRF hardening for the `SameSite=None` session cookie  ← NEW (from platform-upgrade A2)
-The session cookie defaults to `SameSite=None; Secure` in production because
-storefront + API are cross-site on `*.onrender.com`. `None` removes the CSRF
-protection `Lax` gave, and the API accepts the session from the cookie — so
-state-changing endpoints (cart, checkout, logout) have a CSRF surface. Add a CSRF
-token or a strict Origin/Referer check on unsafe methods **while deployed
-cross-site**. Disappears if storefront + API later move to one registrable domain
-and `Cookies__SameSite` is flipped to `Lax`.
+### S3. Admin can stack promotions to 100% (business guard, optional)
+Customer exploits are blocked (server-side prices, per-line cap, anti-Columbia
+tests). But an admin creating stackable promos summing ≥100% makes items free
+($0 — never negative). If undesired: warn in the admin promo form or add a config
+cap (e.g. max total discount %). Not a customer-facing hole.
 
-### N4. X-Forwarded-For is trusted from any source (ops constraint)
-`Program.cs` clears `KnownNetworks`/`KnownProxies` (standard for PaaS). Safe
-**only** while the API is never directly reachable (true on Render). If hosting
-changes, restrict trusted proxies / client IPs — otherwise rate-limit partitions
-and audit IPs become spoofable. Document; no code change today.
+### S4. Webhook signature verification — at payment-integration time
+`POST /api/payments/webhook` returns 501 while stubbed (safe). When the real
+Mercado Pago/dLocal gateway lands, its `ParseWebhookAsync` MUST verify the provider
+signature (the endpoint delegates that on purpose). Add signature + replay tests then.
 
----
+### S5. X-Forwarded-For trusted from any source (ops constraint)
+Safe only while the API isn't directly reachable (true on Render). If hosting
+changes, restrict trusted proxies. Document-only. (Now that audit logs client IP,
+this also affects audit-trail trustworthiness — same constraint.)
 
-## 🎨 Open — UX / SEO / content
-
-### #31. Legal pages content (Ley 18.331)
-Stubs + footer links exist (`/legal/privacidad`, `/legal/terminos`,
-`/legal/devoluciones`). **Content pending from client.**
-
-### V3-17. No transactional emails
-Order confirmation, password reset (the latter blocks a full self-service reset).
-Needs an email-provider decision (Resend / SES) → client question, then an
-`IEmailService` seam shaped like the payment seam.
-
----
-
-## 💳 Open — payments (seam ready; blocked on credentials)
-
-Seam is in place: `IPaymentGatewayService`, `Payment` entity, `CheckoutUrl` →
-`OrderResponse.PaymentUrl` → storefront redirect, `POST /api/payments/webhook`
-(idempotent, returns 501 while the stub is active). **Remaining before go-live:**
-- External reference / idempotency key on payment creation (MP `external_reference`).
-- Real Mercado Pago / dLocal credentials + swap the stub (deferred — see below).
+### Audit conclusion — verified SOLID, do not re-litigate
+PBKDF2 (ASP.NET Identity) · random-GUID sessions, 12 h expiry, 10/customer cap,
+revoked on password change, httpOnly cookie, **login timing equalized** · **CSRF
+Origin guard on cookie-auth unsafe methods** · authz: checkout verifies cart
+ownership, orders owner-or-admin, admin endpoints role-gated, importer admin-only
++ 20k-row cap · prices/discounts 100% server-side, per-line discount capped (no
+negative totals; 2 anti-Columbia tests) · overselling guarded (xmin + reserve/
+compensate) · EF LINQ only · ProblemDetails hides infra errors · rate limits
+300/min + 10/min auth · React/Angular auto-escape (+ JSON-LD now escaped) · no
+secrets committed; prod refuses the placeholder admin password.
 
 ---
 
-## ⏸️ Blocked on client / provider (deferred by decision)
+## 🔧 Correctness — remaining open
 
-- **Invoicing (CFE / MVD Factura) — approach still TO BE DEFINED.** API vs XML
-  import vs manual back-office is unresolved; obtain MVD Factura / InvoiCy
-  integration docs from Montevideo COMM before designing. Keep behind the single
-  `IInvoiceService` seam, triggered as a discrete step **after** payment is
-  confirmed. Never build CFE XML / signing / DGI submission ourselves. **Legally
-  required to sell in Uruguay — do not implement until confirmed.**
-- **Mercado Pago / dLocal credentials** — client's accounts.
-- **Importer sample** — real MVD Factura export to confirm column mapping (parser
-  is pluggable + idempotent + dry-run; just unverified against a real file).
-- **Product images** — R2 / S3 bucket, then `next/image` + full CSP.
-- **Per-customer analytics** — owner-deferred; implicates Ley 18.331 (needs
-  defined purpose/consent). Keep separate from lower-risk **sales analytics**
-  (revenue over time, best-sellers, by section) — also not built, not yet
-  requested. Confirm scope before starting either.
-- **Shipping costs / zones** — business decision from client.
+### R1. Refund does not restock inventory — needs a client decision
+Marking `Refunded` now warns the admin and flips the Payment row, but stock is
+NOT returned. Ask the client: do refunded goods come back sellable (→ restock) or
+not (damaged/return-to-supplier)? Then implement or close.
 
 ---
 
-## Suggested order (unblocked work)
+## 🎯 Promotions — follow-ups (ADR 0004 phase 2+; core DONE)
 
-1. CSRF hardening (real security gap while cross-site) + N4 documented as ops constraint.
-2. N5 (sitemap paging), N6 (cart-merge soft-check), A4 (atomic purge) — small correctness batch.
-3. #20 (audit IP/correlation id) — hygiene.
-4. Payments: `external_reference` / idempotency key now; credentials + stub swap when they arrive.
-5. V3-17 emails — once the client picks a provider.
+- **P1. Admin UI for promotion targets.** Engine supports Section/Category/Brand/
+  Product targets, but the admin form still only creates store-wide promos; targets
+  are seed-only today. Next natural step (also where S3's guard would live).
+- **P2. Discount preview in cart/checkout.** Listings show antes/ahora and the
+  order stores per-line discounts; the cart/checkout page doesn't preview the
+  discount before confirming.
+- **P3. Product detail page antes/ahora.** Only listing cards show it today.
+- **P4. Coupons (`Code`), conditions (min subtotal/qty), usage limits.** Reserved
+  in the ADR; not built. Revisit S3 when coupons land.
+
+---
+
+## 🎨 UX / content — open
+
+- **#31. Legal pages content** (Ley 18.331) — stubs live; text pending client.
+- **V3-17. Transactional emails** (order confirmation, password reset) — needs a
+  provider decision (Resend/SES) → then an `IEmailService` seam like payments.
+  Password reset is the missing half of self-service auth recovery.
+
+---
+
+## 💳 Payments — blocked on credentials (seam ready; method still to define)
+
+Seam in place: `IPaymentGatewayService`, `CheckoutUrl` → storefront redirect,
+idempotent webhook (501 stub). When credentials/method arrive:
+1. `external_reference` / idempotency key on payment creation.
+2. Real gateway (hosted checkout only, never card data) **+ webhook signature
+   verification (S4) + tests**.
+3. Drive Payment rows from real webhook events (plumbing exists; refund path too).
+
+## ⏸️ Blocked on client / provider
+
+- **CFE / MVD Factura invoicing** — approach undefined (API vs XML vs manual); keep
+  behind `IInvoiceService`, don't build until confirmed. Per-line discounts already
+  flow so the invoiced amount will be correct.
+- **Importer sample export** — parser pluggable/idempotent/dry-run; column mapping
+  unverified against a real file.
+- **Product images** — R2/S3 bucket, upload UI, `next/image`, full CSP (CSP is the
+  last XSS-hardening layer).
+- **Analytics** — per-customer (Ley 18.331, needs purpose/consent) and sales;
+  deferred by owner.
+- **Shipping costs/zones** — business decision.
+
+---
+
+## Suggested order (unblocked)
+
+1. P1 admin promotion-targets UI (+ fold in S3 guard) — makes promotions client-
+   manageable; then P2 cart discount preview.
+2. R1 — one question to the client, then trivial to implement/close.
+3. V3-17 emails once a provider is chosen (unblocks full password reset).
