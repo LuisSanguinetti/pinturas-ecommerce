@@ -296,6 +296,9 @@ namespace Backend.DataAccess.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("LineDiscount")
+                        .HasColumnType("numeric");
+
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid");
 

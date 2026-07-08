@@ -67,4 +67,39 @@ public class PromotionServiceTests
 
         Assert.Equal(80m, await CreateService(ctx).CalculateBestDiscountAsync(80m));
     }
+
+    // --- Anti-exploit (the "Columbia" infinite-stacking-to-free/negative bug) ---
+
+    [Fact]
+    public async Task StackedPromotions_CannotDiscountBelowZero()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        // Five stackable 50%-off store-wide promotions => 250% nominal discount.
+        for (var i = 0; i < 5; i++)
+        {
+            var p = Active(DiscountType.Percentage, 50m);
+            p.Stackable = true;
+            ctx.Promotions.Add(p);
+        }
+        await ctx.SaveChangesAsync();
+
+        var evaluator = await CreateService(ctx).BuildEvaluatorAsync();
+        var discount = evaluator.LineDiscount(null, null, null, Guid.NewGuid(), 100m);
+
+        Assert.Equal(100m, discount);       // capped at the line net...
+        Assert.True(100m - discount >= 0m); // ...so the price is never negative
+    }
+
+    [Fact]
+    public async Task PercentageOver100_AndFixedOverNet_AreCapped()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        ctx.Promotions.Add(Active(DiscountType.Percentage, 500m)); // 500% off
+        ctx.Promotions.Add(Active(DiscountType.Fixed, 9999m));     // $9999 off a $50 line
+        await ctx.SaveChangesAsync();
+
+        var evaluator = await CreateService(ctx).BuildEvaluatorAsync();
+
+        Assert.Equal(50m, evaluator.LineDiscount(null, null, null, Guid.NewGuid(), 50m));
+    }
 }

@@ -15,7 +15,8 @@ public record ConfirmPaymentRequest(bool Approved);
 
 public record UpdateOrderStatusRequest(OrderStatus Status);
 
-public record OrderItemResponse(Guid Id, Guid VariantId, int Quantity, decimal UnitPriceAtPurchase);
+public record OrderItemResponse(
+    Guid Id, Guid VariantId, int Quantity, decimal UnitPriceAtPurchase, decimal LineDiscount);
 
 public record OrderResponse(
     Guid Id,

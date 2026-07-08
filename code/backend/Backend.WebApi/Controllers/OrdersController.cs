@@ -72,7 +72,8 @@ public class OrdersController(IOrderService orderService, IRepository<Customer> 
         }
 
         var items = await orderService.ListItemsAsync(orderId);
-        return Ok(items.Select(i => new OrderItemResponse(i.Id, i.VariantId, i.Quantity, i.UnitPriceAtPurchase)));
+        return Ok(items.Select(i =>
+            new OrderItemResponse(i.Id, i.VariantId, i.Quantity, i.UnitPriceAtPurchase, i.LineDiscount)));
     }
 
     // The owner can view their order; admins can view any order (they fulfil them).

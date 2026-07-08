@@ -54,4 +54,6 @@ export interface OrderItem {
   variantId: string;
   quantity: number;
   unitPriceAtPurchase: number;
+  // Total promotion discount applied to this line. Paid = unitPrice*qty - lineDiscount.
+  lineDiscount: number;
 }

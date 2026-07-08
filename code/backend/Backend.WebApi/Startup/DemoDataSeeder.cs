@@ -287,6 +287,7 @@ public static class DemoDataSeeder
                 VariantId = latexIntBlanco4.Id,
                 Quantity = 2,
                 UnitPriceAtPurchase = 890m,
+                LineDiscount = 178m, // 10% of 2×890
             },
             new OrderItem
             {
@@ -295,6 +296,7 @@ public static class DemoDataSeeder
                 VariantId = esmalteNegro1.Id,
                 Quantity = 1,
                 UnitPriceAtPurchase = 640m,
+                LineDiscount = 64m, // 10% of 1×640
             });
         db.Payments.Add(new Payment
         {
@@ -525,6 +527,7 @@ public static class DemoDataSeeder
                     VariantId = l.Variant.Id,
                     Quantity = l.Qty,
                     UnitPriceAtPurchase = l.Unit,
+                    LineDiscount = decimal.Round(l.Unit * l.Qty * discPct, 2),
                 });
             }
             db.Payments.Add(new Payment

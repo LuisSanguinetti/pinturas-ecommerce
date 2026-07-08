@@ -146,6 +146,7 @@ public class OrderService(
                 VariantId = line.VariantId,
                 Quantity = line.Quantity,
                 UnitPriceAtPurchase = line.UnitPrice,
+                LineDiscount = decimal.Round(lineDiscount, 2),
             });
         }
 

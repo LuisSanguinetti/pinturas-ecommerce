@@ -38,16 +38,34 @@
   <div class="panel" style="margin-top: 1rem">
     <h3>Artículos</h3>
     <table>
-      <thead><tr><th>Variante</th><th>Cant.</th><th>Precio unitario</th></tr></thead>
+      <thead>
+        <tr>
+          <th>Variante</th>
+          <th>Cant.</th>
+          <th>Precio unitario</th>
+          <th>Subtotal</th>
+          <th>Descuento</th>
+          <th>Pagado</th>
+        </tr>
+      </thead>
       <tbody>
         @for (i of items(); track i.id) {
           <tr>
             <td><span class="badge">{{ i.variantId }}</span></td>
             <td>{{ i.quantity }}</td>
             <td>{{ i.unitPriceAtPurchase | number: '1.2-2' }}</td>
+            <td>{{ i.unitPriceAtPurchase * i.quantity | number: '1.2-2' }}</td>
+            <td>
+              @if (i.lineDiscount > 0) {
+                <span style="color: var(--danger)">− {{ i.lineDiscount | number: '1.2-2' }}</span>
+              } @else {
+                —
+              }
+            </td>
+            <td><strong>{{ i.unitPriceAtPurchase * i.quantity - i.lineDiscount | number: '1.2-2' }}</strong></td>
           </tr>
         } @empty {
-          <tr><td colspan="3" class="muted">Sin artículos.</td></tr>
+          <tr><td colspan="6" class="muted">Sin artículos.</td></tr>
         }
       </tbody>
     </table>
