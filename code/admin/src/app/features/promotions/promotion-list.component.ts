@@ -210,6 +210,11 @@ export class PromotionListComponent implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
+    if (this.targetForm.controls.targetId.value) {
+      this.notify.error('Agregá el alcance seleccionado antes de guardar.');
+      return;
+    }
+
     this.saving.set(true);
     const raw = this.form.getRawValue();
     const body = {
@@ -224,7 +229,14 @@ export class PromotionListComponent implements OnInit {
     const id = this.editingId();
     const req = id ? this.service.update(id, body) : this.service.create(body);
     req.subscribe({
-      next: () => {
+      next: (saved) => {
+        if (body.targets.length > 0 && !saved.targets?.length) {
+          this.notify.error('La API no devolvió alcances guardados. Reiniciá el backend y volvé a guardar la promoción.');
+          this.saving.set(false);
+          this.load();
+          return;
+        }
+
         this.notify.success(id ? 'Promoción actualizada.' : 'Promoción creada.');
         this.saving.set(false);
         this.cancel();

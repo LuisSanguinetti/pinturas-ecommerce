@@ -132,6 +132,29 @@ public class PromotionServiceTests
         Assert.Equal(1, await ctx.PromotionTargets.CountAsync());
     }
 
+    [Fact]
+    public async Task ProductTarget_AppliesOnlyToThatProduct()
+    {
+        using var ctx = TestDbContextFactory.CreateContext();
+        var service = CreateService(ctx);
+        var targetedProductId = Guid.NewGuid();
+        var otherProductId = Guid.NewGuid();
+
+        await service.CreateAsync(
+            "Producto",
+            DiscountType.Percentage,
+            25m,
+            DateTime.UtcNow.AddDays(-1),
+            DateTime.UtcNow.AddDays(1),
+            stackable: false,
+            [new PromotionTargetInput(PromotionTargetType.Product, targetedProductId)]);
+
+        var evaluator = await service.BuildEvaluatorAsync();
+
+        Assert.Equal(25m, evaluator.LineDiscount(null, null, null, targetedProductId, 100m));
+        Assert.Equal(0m, evaluator.LineDiscount(null, null, null, otherProductId, 100m));
+    }
+
     // --- Anti-exploit (the "Columbia" infinite-stacking-to-free/negative bug) ---
 
     [Fact]
