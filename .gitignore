@@ -142,7 +142,7 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
-# Claude Code (never commit local Claude config/context)
+# Local agent/editor context — never commit
 CLAUDE.md
 .claude/
 

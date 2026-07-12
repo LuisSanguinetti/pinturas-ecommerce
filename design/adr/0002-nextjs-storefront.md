@@ -7,8 +7,8 @@ Accepted (documented alternative recorded below, not active)
 Most storefront traffic is expected to be organic search
 (e.g. "pintura impermeabilizante Montevideo"). Product and category pages
 must be crawlable by search engines. A pure client-rendered SPA would hurt
-SEO significantly (obligation #4 in CLAUDE.md). The admin panel has no such
-requirement, since it's internal-only.
+SEO significantly (a hard requirement for this project). The admin panel has no
+such requirement, since it's internal-only.
 
 ## Decision
 Use **Next.js** (React) for the public storefront, server-rendering product

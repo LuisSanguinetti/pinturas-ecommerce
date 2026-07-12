@@ -55,7 +55,7 @@ stateDiagram-v2
 
 Stock moves through **reserve → fulfill**, guarded by the Inventory `xmin`
 concurrency token (see `domain-model.md`) so simultaneous orders can't oversell
-(obligation #5 in CLAUDE.md):
+(a non-negotiable requirement):
 
 | Event | Inventory effect |
 |-------|------------------|
@@ -80,8 +80,8 @@ concurrency token (see `domain-model.md`) so simultaneous orders can't oversell
 - The `Payment` row status tracks the order: `Approved` on `Paid`, `Rejected` on
   `PaymentFailed`, `Refunded` on `Refunded`. Refunds are **bookkeeping only** — the
   actual money return is done manually in the provider (Mercado Pago / dLocal).
-- `Invoice` emission (see CLAUDE.md "Invoicing integration") is triggered only on
-  the `Paid` transition, as a discrete step after payment confirmation — never
-  coupled to `Processing`/`Shipped`/`Delivered`. Still deferred (ADR 0003).
+- `Invoice` emission (see `adr/0003-invoicing-integration-deferred.md`) is
+  triggered only on the `Paid` transition, as a discrete step after payment
+  confirmation — never coupled to `Processing`/`Shipped`/`Delivered`. Deferred.
 - Only the transitions listed above are valid; `OrderStateMachine` rejects any
   transition not explicitly listed (e.g. `Pending` → `Shipped` directly is invalid).
