@@ -43,7 +43,13 @@ public record ProductResponse(
     decimal BasePrice,
     decimal IvaRate,
     decimal ImesiRate,
-    string? ImageUrl);
+    string? ImageUrl,
+    // Cheapest purchasable price across variants; only populated on list responses.
+    decimal? MinPrice = null,
+    // When an active promotion applies: the discounted price and the promotion name,
+    // so the storefront can show antes (MinPrice) / ahora (PromoPrice). Null otherwise.
+    decimal? PromoPrice = null,
+    string? PromoName = null);
 
 public record VariantRequest(
     [Required] string Sku,
@@ -58,7 +64,9 @@ public record VariantResponse(
     string Sku,
     string Color,
     decimal SizeLiters,
-    decimal? PriceOverride);
+    decimal? PriceOverride,
+    // Availability flag (never raw counts); only populated on the list endpoint.
+    bool? InStock = null);
 
 public record SetStockRequest([Range(0, int.MaxValue)] int QuantityOnHand);
 

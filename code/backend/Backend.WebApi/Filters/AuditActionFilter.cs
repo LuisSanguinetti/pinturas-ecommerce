@@ -39,6 +39,8 @@ public class AuditActionFilter(IAuditService auditService) : IAsyncActionFilter
         }
 
         var actorId = http.Items[SessionAuthFilter.CustomerIdItemKey] as Guid?;
-        await auditService.RecordAsync(actorId, actorEmail, method, http.Request.Path, status);
+        var actorIp = http.Connection.RemoteIpAddress?.ToString();
+        await auditService.RecordAsync(
+            actorId, actorEmail, method, http.Request.Path, status, actorIp, http.TraceIdentifier);
     }
 }

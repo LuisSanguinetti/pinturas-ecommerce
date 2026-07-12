@@ -51,17 +51,37 @@ stateDiagram-v2
     Delivered --> [*]
 ```
 
-## Invariants
+## Stock lifecycle
 
-- Inventory is decremented (reserved) when an Order moves `Pending` →
-  `PaymentPending`, and released back if it moves to `Cancelled` or
-  `PaymentFailed` — this is the mechanism satisfying obligation #5 in
-  CLAUDE.md (no overselling under concurrent orders). Use the Inventory
-  `RowVersion` concurrency token (see `domain-model.md`) to guard the
-  decrement.
-- `Invoice` emission (see CLAUDE.md "Invoicing integration") is triggered
-  only on the `Paid` transition, as a discrete step after payment
-  confirmation — never coupled to `Processing`/`Shipped`/`Delivered`.
-- Only forward transitions listed above are valid; the helper-mapping class
-  in `Domain` should reject any transition not explicitly listed (e.g.
-  `Pending` → `Shipped` directly is invalid).
+Stock moves through **reserve → fulfill**, guarded by the Inventory `xmin`
+concurrency token (see `domain-model.md`) so simultaneous orders can't oversell
+(a non-negotiable requirement):
+
+| Event | Inventory effect |
+|-------|------------------|
+| **Checkout** (order created, then `Pending` → `PaymentPending`) | `QuantityReserved += qty` — atomic; over-reservation is rejected |
+| → `Cancelled` (from Pending/PaymentPending/Processing) | release: `QuantityReserved -= qty` |
+| → `Shipped` (from Processing) | fulfil: `QuantityOnHand -= qty`, `QuantityReserved -= qty` |
+| → `Refunded` **from `Paid`** (not yet shipped) | release the reservation — goods never left |
+| → `Refunded` **from `Shipped`/`Delivered`** | **no** auto-restock — the goods physically shipped; a resalable return is a manual admin stock adjustment |
+
+## Pricing & discounts (computed at checkout)
+
+- Unit prices are **net** (tax-exclusive); IVA/IMESI are added on top (IMESI is
+  part of the IVA base). All prices come from the server (`Variant.PriceOverride ??
+  Product.BasePrice`) — never from the client.
+- Active **promotions are applied per line** — best non-stackable + any stackable,
+  capped at the line net (see `adr/0004-promotion-targeting.md`). The amount is
+  stored on `OrderItem.LineDiscount`; `Order.Discount` is their sum. Tax is then
+  computed on each line's **discounted** net.
+
+## Other invariants
+
+- The `Payment` row status tracks the order: `Approved` on `Paid`, `Rejected` on
+  `PaymentFailed`, `Refunded` on `Refunded`. Refunds are **bookkeeping only** — the
+  actual money return is done manually in the provider (Mercado Pago / dLocal).
+- `Invoice` emission (see `adr/0003-invoicing-integration-deferred.md`) is
+  triggered only on the `Paid` transition, as a discrete step after payment
+  confirmation — never coupled to `Processing`/`Shipped`/`Delivered`. Deferred.
+- Only the transitions listed above are valid; `OrderStateMachine` rejects any
+  transition not explicitly listed (e.g. `Pending` → `Shipped` directly is invalid).

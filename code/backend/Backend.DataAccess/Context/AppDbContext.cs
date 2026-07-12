@@ -19,6 +19,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<Promotion> Promotions => Set<Promotion>();
+    public DbSet<PromotionTarget> PromotionTargets => Set<PromotionTarget>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
@@ -71,6 +72,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             .Property(o => o.Status)
             .HasConversion<int>();
 
+        modelBuilder.Entity<Order>()
+            .Property(o => o.DeliveryMethod)
+            .HasConversion<int>();
+
         modelBuilder.Entity<Payment>()
             .Property(p => p.Status)
             .HasConversion<int>();
@@ -82,5 +87,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Promotion>()
             .Property(p => p.DiscountType)
             .HasConversion<int>();
+
+        modelBuilder.Entity<PromotionTarget>()
+            .Property(t => t.TargetType)
+            .HasConversion<int>();
+
+        // Deleting a promotion removes its targeting rules.
+        modelBuilder.Entity<PromotionTarget>()
+            .HasOne(t => t.Promotion)
+            .WithMany(p => p.Targets)
+            .HasForeignKey(t => t.PromotionId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

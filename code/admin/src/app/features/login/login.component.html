@@ -1,7 +1,7 @@
 <div class="login-wrap">
   <form class="panel login-card" [formGroup]="form" (ngSubmit)="submit()">
     <h1>Pinturas Admin</h1>
-    <p class="muted">Sign in to manage the store.</p>
+    <p class="muted">Iniciá sesión para gestionar la tienda.</p>
 
     <div class="field">
       <label for="email">Email</label>
@@ -10,7 +10,7 @@
     </div>
 
     <div class="field">
-      <label for="password">Password</label>
+      <label for="password">Contraseña</label>
       <input id="password" type="password" formControlName="password" autocomplete="current-password" />
       <app-field-error [control]="form.controls.password" />
     </div>
@@ -20,7 +20,7 @@
     }
 
     <button type="submit" [disabled]="loading()">
-      {{ loading() ? 'Signing in…' : 'Sign in' }}
+      {{ loading() ? 'Ingresando…' : 'Ingresar' }}
     </button>
   </form>
 </div>

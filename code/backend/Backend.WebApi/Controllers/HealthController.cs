@@ -13,7 +13,7 @@ public class HealthController(AppDbContext dbContext) : ControllerBase
     {
         var dbReachable = await dbContext.Database.CanConnectAsync();
         var status = dbReachable ? "healthy" : "degraded";
-        var payload = new { status, database = dbReachable ? "up" : "down" };
+        var payload = new { status };
 
         return dbReachable ? Ok(payload) : StatusCode(StatusCodes.Status503ServiceUnavailable, payload);
     }

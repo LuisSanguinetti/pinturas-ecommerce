@@ -12,7 +12,9 @@ public record CartLine(
     string VariantLabel,
     decimal UnitPrice,
     int Quantity,
-    string? ImageUrl);
+    string? ImageUrl,
+    // Total active-promotion discount for this line (UnitPrice*Quantity - LineDiscount = paid).
+    decimal LineDiscount);
 
 public record CartView(Cart Cart, IReadOnlyList<CartLine> Items);
 
@@ -27,4 +29,8 @@ public interface ICartService
     // cart, so items added before signing in survive checkout. The anonymous cart is
     // removed afterward. Returns the customer's cart.
     Task<CartView> AdoptAnonymousCartAsync(Guid customerId, Guid cartToken);
+
+    // Deletes anonymous carts older than `olderThan` (and their items) so bot/idle
+    // traffic can't grow the table forever. Returns how many carts were removed.
+    Task<int> PurgeStaleAnonymousCartsAsync(TimeSpan olderThan);
 }

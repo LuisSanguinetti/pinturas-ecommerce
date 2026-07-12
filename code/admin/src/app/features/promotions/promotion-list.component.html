@@ -1,33 +1,35 @@
 <div class="toolbar">
-  <h1>Promotions</h1>
+  <h1>Promociones</h1>
 </div>
 
-<p class="muted">Store-wide discounts. The best active promotion is applied at checkout.</p>
+<p class="muted">Descuentos para toda la tienda o para alcances específicos. Sin alcance = toda la tienda.</p>
 
 <div class="row" style="align-items: flex-start">
   <div class="panel" style="flex: 2">
     <table>
       <thead>
-        <tr><th>Name</th><th>Type</th><th>Value</th><th>Starts</th><th>Ends</th><th style="width: 140px"></th></tr>
+        <tr><th>Nombre</th><th>Tipo</th><th>Valor</th><th>Alcance</th><th>Acumulable</th><th>Comienza</th><th>Termina</th><th style="width: 140px"></th></tr>
       </thead>
       <tbody>
         @if (loading()) {
-          <tr><td colspan="6" class="muted">Loading…</td></tr>
+          <tr><td colspan="8" class="muted">Cargando…</td></tr>
         } @else {
         @for (p of promotions(); track p.id) {
           <tr>
             <td>{{ p.name }}</td>
             <td><span class="badge">{{ typeLabel(p.discountType) }}</span></td>
             <td>{{ p.value }}</td>
+            <td>{{ scopeLabel(p) }}</td>
+            <td>{{ p.stackable ? 'Sí' : 'No' }}</td>
             <td>{{ p.startsAt | date: 'short' }}</td>
             <td>{{ p.endsAt | date: 'short' }}</td>
             <td class="actions">
-              <button class="secondary" (click)="edit(p)">Edit</button>
-              <button class="danger" (click)="remove(p)">Delete</button>
+              <button class="secondary" (click)="edit(p)">Editar</button>
+              <button class="danger" (click)="remove(p)">Eliminar</button>
             </td>
           </tr>
         } @empty {
-          <tr><td colspan="6" class="muted">No promotions yet.</td></tr>
+          <tr><td colspan="8" class="muted">Aún no hay promociones.</td></tr>
         }
         }
       </tbody>
@@ -35,35 +37,77 @@
   </div>
 
   <form class="panel" style="flex: 1; min-width: 260px" [formGroup]="form" (ngSubmit)="save()">
-    <h3>{{ editingId() ? 'Edit promotion' : 'New promotion' }}</h3>
+    <h3>{{ editingId() ? 'Editar promoción' : 'Nueva promoción' }}</h3>
     <div class="field">
-      <label>Name</label>
+      <label>Nombre</label>
       <input formControlName="name" />
       <app-field-error [control]="form.controls.name" />
     </div>
     <div class="field">
-      <label>Discount type</label>
+      <label>Tipo de descuento</label>
       <select formControlName="discountType">
-        <option [value]="DiscountType.Percentage">Percentage (%)</option>
-        <option [value]="DiscountType.Fixed">Fixed amount</option>
+        <option [value]="DiscountType.Percentage">Porcentaje (%)</option>
+        <option [value]="DiscountType.Fixed">Monto fijo</option>
       </select>
     </div>
     <div class="field">
-      <label>Value</label>
+      <label>Valor</label>
       <input type="number" step="0.01" formControlName="value" />
     </div>
     <div class="field">
-      <label>Starts at</label>
+      <label>Comienza</label>
       <input type="datetime-local" formControlName="startsAt" />
     </div>
     <div class="field">
-      <label>Ends at</label>
+      <label>Termina</label>
       <input type="datetime-local" formControlName="endsAt" />
     </div>
+    <div class="field">
+      <label>
+        <input type="checkbox" formControlName="stackable" style="width: auto; margin-right: 0.35rem" />
+        Acumulable
+      </label>
+    </div>
+    <div class="field" [formGroup]="targetForm">
+      <label>Alcance</label>
+      <div class="row" style="align-items: flex-end">
+        <div class="field">
+          <select formControlName="targetType" (change)="onTargetTypeChange($any($event.target).value)">
+            <option [value]="PromotionTargetType.Section">Sección</option>
+            <option [value]="PromotionTargetType.Category">Categoría</option>
+            <option [value]="PromotionTargetType.Brand">Marca</option>
+            <option [value]="PromotionTargetType.Product">Producto</option>
+          </select>
+        </div>
+        <div class="field">
+          <select formControlName="targetId">
+            <option value="">— elegir —</option>
+            @for (item of targetOptions(currentTargetType()); track item.id) {
+              <option [value]="item.id">{{ item.label }}</option>
+            }
+          </select>
+        </div>
+        <div class="field" style="flex: 0">
+          <button type="button" class="secondary" (click)="addTarget()">Agregar</button>
+        </div>
+      </div>
+      @if (selectedTargets().length) {
+        <div class="actions" style="flex-wrap: wrap; margin-top: 0.35rem">
+          @for (target of selectedTargets(); track target.targetType + '-' + target.targetId; let i = $index) {
+            <span class="badge">
+              {{ targetTypeLabel(target.targetType) }}: {{ targetLabel(target) }}
+              <button type="button" class="secondary" style="padding: 0.05rem 0.35rem; margin-left: 0.35rem" (click)="removeTarget(i)">×</button>
+            </span>
+          }
+        </div>
+      } @else {
+        <p class="muted" style="margin: 0.35rem 0 0">Aplica a toda la tienda.</p>
+      }
+    </div>
     <div class="actions">
-      <button type="submit" [disabled]="saving()">{{ editingId() ? 'Update' : 'Create' }}</button>
+      <button type="submit" [disabled]="saving()">{{ editingId() ? 'Actualizar' : 'Crear' }}</button>
       @if (editingId()) {
-        <button type="button" class="secondary" (click)="cancel()">Cancel</button>
+        <button type="button" class="secondary" (click)="cancel()">Cancelar</button>
       }
     </div>
   </form>

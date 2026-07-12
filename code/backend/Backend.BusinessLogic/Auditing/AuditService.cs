@@ -8,7 +8,9 @@ public class AuditService(IRepository<AuditLog> auditLogs) : IAuditService
 {
     private const int MaxPageSize = 100;
 
-    public async Task RecordAsync(Guid? actorCustomerId, string? actorEmail, string method, string path, int statusCode)
+    public async Task RecordAsync(
+        Guid? actorCustomerId, string? actorEmail, string method, string path, int statusCode,
+        string? actorIp = null, string? correlationId = null)
     {
         await auditLogs.AddAsync(new AuditLog
         {
@@ -19,6 +21,8 @@ public class AuditService(IRepository<AuditLog> auditLogs) : IAuditService
             Method = method,
             Path = path,
             StatusCode = statusCode,
+            ActorIp = actorIp,
+            CorrelationId = correlationId,
         });
         await auditLogs.SaveChangesAsync();
     }

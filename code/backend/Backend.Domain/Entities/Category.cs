@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 namespace Backend.Domain.Entities;
 
 public class Category
@@ -9,7 +10,9 @@ public class Category
     // assigned in the admin panel. Categories are organized per section for navigation.
     public Guid? SectionId { get; set; }
 
+    [MaxLength(200)]
     public required string Name { get; set; }
+    [MaxLength(100)]
     public required string Slug { get; set; }
 
     public Category? ParentCategory { get; set; }

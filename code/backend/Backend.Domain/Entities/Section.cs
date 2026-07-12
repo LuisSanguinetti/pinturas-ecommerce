@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 namespace Backend.Domain.Entities;
 
 // Top-level split of the store into "two shops under one company" — e.g. Automotriz
@@ -8,7 +9,9 @@ namespace Backend.Domain.Entities;
 public class Section
 {
     public Guid Id { get; set; }
+    [MaxLength(200)]
     public required string Name { get; set; }
+    [MaxLength(100)]
     public required string Slug { get; set; }
 
     public ICollection<Category> Categories { get; set; } = new List<Category>();

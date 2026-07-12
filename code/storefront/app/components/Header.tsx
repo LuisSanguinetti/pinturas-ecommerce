@@ -21,24 +21,35 @@ export function Header({ sections }: { sections: { name: string; slug: string }[
           ))}
         </nav>
 
-        <div className="ml-auto flex items-center gap-4 text-sm">
+        <form action="/search" className="ml-auto hidden sm:block">
+          <input
+            type="search"
+            name="q"
+            placeholder="Buscar productos…"
+            className="w-44 rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm"
+          />
+        </form>
+
+        <div className="flex items-center gap-4 text-sm">
           {user ? (
             <>
-              <span className="hidden text-zinc-500 sm:inline">Hi, {user.fullName || user.email}</span>
+              <Link href="/account/orders" className="text-zinc-600 hover:text-zinc-900">
+                Mis pedidos
+              </Link>
               <button onClick={logout} className="text-zinc-600 hover:text-zinc-900">
-                Log out
+                Salir
               </button>
             </>
           ) : (
             <Link href="/account/login" className="text-zinc-600 hover:text-zinc-900">
-              Sign in
+              Ingresar
             </Link>
           )}
           <Link
             href="/cart"
             className="relative rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white hover:bg-blue-700"
           >
-            Cart
+            Carrito
             {cartCount > 0 && (
               <span className="ml-1 rounded-full bg-white px-1.5 text-xs font-semibold text-blue-700">
                 {cartCount}
@@ -47,6 +58,16 @@ export function Header({ sections }: { sections: { name: string; slug: string }[
           </Link>
         </div>
       </div>
+
+      {/* Mobile search — the inline box above is hidden below `sm`. */}
+      <form action="/search" className="border-t border-zinc-100 px-4 py-2 sm:hidden">
+        <input
+          type="search"
+          name="q"
+          placeholder="Buscar productos…"
+          className="w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm"
+        />
+      </form>
     </header>
   );
 }

@@ -1,0 +1,13 @@
+# Normalize line endings: store LF in the repo, let Git handle checkout per-OS.
+# Stops CRLF churn on Windows working copies showing files as "modified".
+* text=auto eol=lf
+
+# Binary assets Git must never touch
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary

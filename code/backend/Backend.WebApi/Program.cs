@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using Backend.BusinessLogic.Auditing;
 using Backend.BusinessLogic.Auth;
 using Backend.BusinessLogic.Carts;
@@ -14,6 +15,8 @@ using Backend.DataAccess.Repositories;
 using Backend.WebApi.Background;
 using Backend.WebApi.Filters;
 using Backend.WebApi.Startup;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,7 +27,40 @@ var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get
 builder.Services.AddCors(options =>
 {
     options.AddPolicy(CorsPolicy, policy =>
-        policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod());
+        policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials());
+});
+
+// Behind Render's proxy the app receives HTTP; trust X-Forwarded-For/Proto so
+// HTTPS redirection and client IPs (rate limiting) work correctly.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Abuse protection: a generous global per-IP ceiling, plus a tight policy on the
+// auth endpoints (brute force / bot signups). 429 on rejection.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 300,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddFixedWindowLimiter("auth", limiterOptions =>
+    {
+        limiterOptions.PermitLimit = 10;
+        limiterOptions.Window = TimeSpan.FromMinutes(1);
+        limiterOptions.QueueLimit = 0;
+    });
 });
 
 builder.Services.AddControllers(options =>
@@ -50,6 +86,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<ISessionService, SessionService>();
 builder.Services.AddScoped<IPasswordHasherService, PasswordHasherService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
@@ -70,9 +107,11 @@ builder.Services.AddScoped<SessionAuthFilter>();
 builder.Services.AddScoped<AdminAuthFilter>();
 builder.Services.AddScoped<AuditActionFilter>();
 
-builder.Services.AddHostedService<SessionCleanupService>();
+builder.Services.AddHostedService<CleanupService>();
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
 {
@@ -83,6 +122,10 @@ if (app.Environment.IsDevelopment())
 app.UseHttpLogging();
 app.UseHttpsRedirection();
 app.UseCors(CorsPolicy);
+// CSRF guard for cookie-authenticated unsafe requests (runs after CORS so the
+// preflight is already handled).
+app.UseMiddleware<Backend.WebApi.Middleware.CsrfOriginMiddleware>();
+app.UseRateLimiter();
 app.MapControllers();
 
 await DbInitializer.InitializeAsync(app);

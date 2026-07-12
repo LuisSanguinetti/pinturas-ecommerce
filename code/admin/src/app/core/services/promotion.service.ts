@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { DiscountType, Promotion } from '../models/promotion.models';
+import { DiscountType, Promotion, PromotionTarget } from '../models/promotion.models';
 
 export interface PromotionBody {
   name: string;
@@ -10,6 +10,8 @@ export interface PromotionBody {
   value: number;
   startsAt: string;
   endsAt: string;
+  stackable: boolean;
+  targets: PromotionTarget[];
 }
 
 @Injectable({ providedIn: 'root' })

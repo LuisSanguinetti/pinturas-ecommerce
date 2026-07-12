@@ -15,17 +15,22 @@ public class ProductsController(IProductService productService) : ControllerBase
         [FromQuery] Guid? sectionId,
         [FromQuery] Guid? categoryId,
         [FromQuery] Guid? brandId,
+        [FromQuery] string? q,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
-        var result = await productService.ListAsync(sectionId, categoryId, brandId, page, pageSize);
+        var result = await productService.ListAsync(sectionId, categoryId, brandId, q, page, pageSize);
         return Ok(new PagedResponse<ProductResponse>(
-            result.Items.Select(ToResponse).ToList(), result.Page, result.PageSize, result.Total));
+            result.Items.Select(l => ToResponse(l.Product, l.MinPrice, l.PromoPrice, l.PromoName)).ToList(),
+            result.Page, result.PageSize, result.Total));
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<ProductResponse>> GetById(Guid id)
-        => Ok(ToResponse(await productService.GetByIdAsync(id)));
+    {
+        var listing = await productService.GetListingAsync(id);
+        return Ok(ToResponse(listing.Product, listing.MinPrice, listing.PromoPrice, listing.PromoName));
+    }
 
     [HttpPost]
     [ServiceFilter(typeof(AdminAuthFilter))]
@@ -54,7 +59,8 @@ public class ProductsController(IProductService productService) : ControllerBase
 
     [HttpGet("{productId:guid}/variants")]
     public async Task<ActionResult<IReadOnlyList<VariantResponse>>> ListVariants(Guid productId)
-        => Ok((await productService.ListVariantsAsync(productId)).Select(ToResponse));
+        => Ok((await productService.ListVariantsAsync(productId))
+            .Select(l => ToResponse(l.Variant) with { InStock = l.InStock }));
 
     [HttpPost("{productId:guid}/variants")]
     [ServiceFilter(typeof(AdminAuthFilter))]
@@ -87,9 +93,11 @@ public class ProductsController(IProductService productService) : ControllerBase
         return Ok(new InventoryResponse(inventory.VariantId, inventory.QuantityOnHand, inventory.QuantityReserved));
     }
 
-    private static ProductResponse ToResponse(Product product) => new(
+    private static ProductResponse ToResponse(
+        Product product, decimal? minPrice = null, decimal? promoPrice = null, string? promoName = null) => new(
         product.Id, product.Code, product.Name, product.Description,
-        product.SectionId, product.CategoryId, product.BrandId, product.BasePrice, product.IvaRate, product.ImesiRate, product.ImageUrl);
+        product.SectionId, product.CategoryId, product.BrandId, product.BasePrice, product.IvaRate, product.ImesiRate,
+        product.ImageUrl, minPrice, promoPrice, promoName);
 
     private static VariantResponse ToResponse(Variant variant) => new(
         variant.Id, variant.ProductId, variant.Sku, variant.Color, variant.SizeLiters, variant.PriceOverride);

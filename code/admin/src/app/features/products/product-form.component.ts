@@ -116,14 +116,14 @@ export class ProductFormComponent implements OnInit {
     const req = id ? this.service.update(id, body) : this.service.create(body);
     req.subscribe({
       next: (p) => {
-        this.notify.success(id ? 'Product saved.' : 'Product created.');
+        this.notify.success(id ? 'Producto guardado.' : 'Producto creado.');
         this.saving.set(false);
         if (!id) {
           this.router.navigate(['/products', p.id]);
         }
       },
       error: (err) => {
-        this.notify.error(err?.error?.detail ?? 'Save failed.');
+        this.notify.error(err?.error?.detail ?? 'No se pudo guardar.');
         this.saving.set(false);
       },
     });
@@ -137,24 +137,24 @@ export class ProductFormComponent implements OnInit {
     }
     this.service.addVariant(id, this.variantForm.getRawValue()).subscribe({
       next: () => {
-        this.notify.success('Variant added.');
+        this.notify.success('Variante agregada.');
         this.variantForm.reset({ sku: '', color: '', sizeLiters: 1, priceOverride: null, initialStock: 0 });
         this.loadVariants();
       },
-      error: (err) => this.notify.error(err?.error?.detail ?? 'Could not add variant.'),
+      error: (err) => this.notify.error(err?.error?.detail ?? 'No se pudo agregar la variante.'),
     });
   }
 
   removeVariant(variant: Variant): void {
-    if (!confirm(`Delete variant "${variant.sku}"?`)) {
+    if (!confirm(`¿Eliminar la variante "${variant.sku}"?`)) {
       return;
     }
     this.service.removeVariant(variant.id).subscribe({
       next: () => {
-        this.notify.success('Variant deleted.');
+        this.notify.success('Variante eliminada.');
         this.loadVariants();
       },
-      error: (err) => this.notify.error(err?.error?.detail ?? 'Could not delete variant.'),
+      error: (err) => this.notify.error(err?.error?.detail ?? 'No se pudo eliminar la variante.'),
     });
   }
 
@@ -164,8 +164,8 @@ export class ProductFormComponent implements OnInit {
       return;
     }
     this.service.setStock(variant.id, qty).subscribe({
-      next: () => this.notify.success('Stock updated.'),
-      error: (err) => this.notify.error(err?.error?.detail ?? 'Could not update stock.'),
+      next: () => this.notify.success('Stock actualizado.'),
+      error: (err) => this.notify.error(err?.error?.detail ?? 'No se pudo actualizar el stock.'),
     });
   }
 }

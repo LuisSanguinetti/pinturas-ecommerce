@@ -34,7 +34,7 @@ export class LoginComponent {
     this.auth.login(this.form.getRawValue()).subscribe({
       next: () => this.router.navigate(['/']),
       error: (err) => {
-        this.error.set(err?.error?.detail ?? 'Invalid email or password.');
+        this.error.set(err?.error?.detail ?? 'Email o contraseña inválidos.');
         this.loading.set(false);
       },
     });

@@ -8,12 +8,17 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (mode === 'register' && password !== confirmPassword) {
+      setError('Las contraseñas no coinciden.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -67,6 +72,20 @@ export function AuthForm({ onDone }: { onDone: () => void }) {
           className="rounded-md border border-zinc-300 px-3 py-2"
         />
       </label>
+
+      {mode === 'register' && (
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="font-medium text-zinc-600">Repetir contraseña</span>
+          <input
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+            minLength={8}
+            className="rounded-md border border-zinc-300 px-3 py-2"
+          />
+        </label>
+      )}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 

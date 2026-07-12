@@ -1,13 +1,13 @@
 <div class="toolbar">
-  <h1>Products</h1>
-  <a routerLink="/products/new"><button>+ New product</button></a>
+  <h1>Productos</h1>
+  <a routerLink="/products/new"><button>+ Nuevo producto</button></a>
 </div>
 
 <div class="toolbar">
   <div class="field" style="margin: 0; min-width: 220px">
-    <label>Filter by section</label>
+    <label>Filtrar por sección</label>
     <select (change)="onSectionChange($any($event.target).value)">
-      <option value="">All sections</option>
+      <option value="">Todas las secciones</option>
       @for (s of sections(); track s.id) {
         <option [value]="s.id">{{ s.name }}</option>
       }
@@ -17,11 +17,11 @@
 
 <table>
   <thead>
-    <tr><th>Code</th><th>Name</th><th>Section</th><th>Brand</th><th>Base price</th><th style="width: 160px"></th></tr>
+    <tr><th>Código</th><th>Nombre</th><th>Sección</th><th>Marca</th><th>Precio base</th><th style="width: 160px"></th></tr>
   </thead>
   <tbody>
     @if (loading()) {
-      <tr><td colspan="6" class="muted">Loading…</td></tr>
+      <tr><td colspan="6" class="muted">Cargando…</td></tr>
     } @else {
     @for (p of products(); track p.id) {
       <tr>
@@ -31,22 +31,22 @@
         <td>{{ brandName(p.brandId) }}</td>
         <td>{{ p.basePrice | number: '1.2-2' }}</td>
         <td class="actions">
-          <a [routerLink]="['/products', p.id]"><button class="secondary">Edit</button></a>
-          <button class="danger" (click)="remove(p)">Delete</button>
+          <a [routerLink]="['/products', p.id]"><button class="secondary">Editar</button></a>
+          <button class="danger" (click)="remove(p)">Eliminar</button>
         </td>
       </tr>
     } @empty {
-      <tr><td colspan="6" class="muted">No products.</td></tr>
+      <tr><td colspan="6" class="muted">No hay productos.</td></tr>
     }
     }
   </tbody>
 </table>
 
 <div class="toolbar" style="margin-top: 1rem">
-  <span class="muted">{{ total() }} product(s)</span>
+  <span class="muted">{{ total() }} producto(s)</span>
   <div class="actions">
-    <button class="secondary" (click)="changePage(-1)" [disabled]="page() <= 1">Prev</button>
-    <span class="muted" style="padding: 0.5rem">Page {{ page() }} / {{ totalPages }}</span>
-    <button class="secondary" (click)="changePage(1)" [disabled]="page() >= totalPages">Next</button>
+    <button class="secondary" (click)="changePage(-1)" [disabled]="page() <= 1">Anterior</button>
+    <span class="muted" style="padding: 0.5rem">Página {{ page() }} / {{ totalPages }}</span>
+    <button class="secondary" (click)="changePage(1)" [disabled]="page() >= totalPages">Siguiente</button>
   </div>
 </div>

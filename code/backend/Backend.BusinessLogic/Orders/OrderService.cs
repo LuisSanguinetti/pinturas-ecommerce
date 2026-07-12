@@ -21,16 +21,30 @@ public class OrderService(
     IRepository<Payment> payments,
     IPromotionService promotionService,
     IPaymentGatewayService paymentGateway,
-    IInvoiceService invoiceService) : IOrderService
+    IInvoiceService invoiceService,
+    IUnitOfWork unitOfWork) : IOrderService
 {
     private const int MaxConcurrencyRetries = 5;
     private const int MaxPageSize = 100;
 
     // Net-price working set built during checkout, before tax/discount are applied.
-    private sealed record PricedLine(Guid VariantId, int Quantity, decimal UnitPrice, decimal IvaRate, decimal ImesiRate);
+    // Carries the product's classification so targeted promotions resolve per line.
+    private sealed record PricedLine(
+        Guid VariantId, Guid ProductId, Guid? SectionId, Guid? CategoryId, Guid? BrandId,
+        int Quantity, decimal UnitPrice, decimal IvaRate, decimal ImesiRate);
 
-    public async Task<Order> CheckoutAsync(Guid customerId, Guid cartId)
+    public async Task<CheckoutResult> CheckoutAsync(Guid customerId, Guid cartId, CheckoutInfo info)
     {
+        if (string.IsNullOrWhiteSpace(info.ContactPhone))
+        {
+            throw new ArgumentException("A contact phone is required to place an order.");
+        }
+
+        if (info.DeliveryMethod == DeliveryMethod.Delivery && string.IsNullOrWhiteSpace(info.ShippingAddress))
+        {
+            throw new ArgumentException("A shipping address is required for delivery orders.");
+        }
+
         var cart = await carts.GetByIdAsync(cartId) ?? throw new KeyNotFoundException($"Cart '{cartId}' not found.");
         if (cart.CustomerId != customerId)
         {
@@ -43,28 +57,61 @@ public class OrderService(
             throw new InvalidOperationException("Cannot check out an empty cart.");
         }
 
+        // Everything below runs atomically: on relational providers the unit of work
+        // wraps it in a DB transaction, and the explicit compensation in the catch
+        // covers providers without transactions (and doubles as belt-and-braces).
+        CheckoutResult? placed = null;
+        await unitOfWork.ExecuteAsync(async () => placed = await PlaceOrderAsync(customerId, items, info));
+        return placed!;
+    }
+
+    private async Task<CheckoutResult> PlaceOrderAsync(Guid customerId, IReadOnlyList<CartItem> items, CheckoutInfo info)
+    {
         var order = new Order
         {
             Id = Guid.NewGuid(),
             CustomerId = customerId,
             Status = OrderStatus.Pending,
             PlacedAt = DateTime.UtcNow,
+            DeliveryMethod = info.DeliveryMethod,
+            ContactPhone = info.ContactPhone.Trim(),
+            ShippingAddress = info.ShippingAddress?.Trim(),
+            ShippingCity = info.ShippingCity?.Trim(),
+            Notes = info.Notes?.Trim(),
         };
 
         var lines = new List<PricedLine>();
+        // Reservations already committed, so they can be compensated if a later
+        // line fails — otherwise a mid-loop failure would leak reserved stock.
+        var reserved = new List<(Guid VariantId, int Quantity)>();
 
-        foreach (var item in items)
+        try
         {
-            var variant = await variants.GetByIdAsync(item.VariantId)
-                ?? throw new KeyNotFoundException($"Variant '{item.VariantId}' not found.");
+            foreach (var item in items)
+            {
+                var variant = await variants.GetByIdAsync(item.VariantId)
+                    ?? throw new KeyNotFoundException($"Variant '{item.VariantId}' not found.");
 
-            await ReserveStockAsync(item.VariantId, item.Quantity);
+                await ReserveStockAsync(item.VariantId, item.Quantity);
+                reserved.Add((item.VariantId, item.Quantity));
 
-            var product = await products.GetByIdAsync(variant.ProductId)
-                ?? throw new KeyNotFoundException($"Product '{variant.ProductId}' not found.");
-            var unitPrice = variant.PriceOverride ?? product.BasePrice;
+                var product = await products.GetByIdAsync(variant.ProductId)
+                    ?? throw new KeyNotFoundException($"Product '{variant.ProductId}' not found.");
+                var unitPrice = variant.PriceOverride ?? product.BasePrice;
 
-            lines.Add(new PricedLine(item.VariantId, item.Quantity, unitPrice, product.IvaRate, product.ImesiRate));
+                lines.Add(new PricedLine(
+                    item.VariantId, product.Id, product.SectionId, product.CategoryId, product.BrandId,
+                    item.Quantity, unitPrice, product.IvaRate, product.ImesiRate));
+            }
+        }
+        catch
+        {
+            foreach (var (variantId, quantity) in reserved)
+            {
+                await ReleaseStockAsync(variantId, quantity);
+            }
+
+            throw;
         }
 
         // --- Pricing ---
@@ -72,14 +119,22 @@ public class OrderService(
         // (tax-exclusive); IVA/IMESI are added on top. IMESI is part of the base for
         // IVA (Uruguay), so IVA is computed on (net + IMESI). This assumption depends
         // on how the importer's MVD Factura prices are expressed and may need revisiting.
-        var subtotal = lines.Sum(l => l.UnitPrice * l.Quantity);
-        var discount = await promotionService.CalculateBestDiscountAsync(subtotal);
-        var discountFactor = subtotal > 0 ? (subtotal - discount) / subtotal : 0m;
-
+        // Targeted promotions applied per line (best non-stackable + stackable), then
+        // IVA/IMESI computed on each line's discounted net. See PromotionEvaluator.
+        var promotions = await promotionService.BuildEvaluatorAsync();
+        decimal subtotal = 0m;
+        decimal discount = 0m;
         decimal taxTotal = 0m;
         foreach (var line in lines)
         {
-            var lineNet = line.UnitPrice * line.Quantity * discountFactor;
+            var lineGross = line.UnitPrice * line.Quantity;
+            subtotal += lineGross;
+
+            var lineDiscount = promotions.LineDiscount(
+                line.SectionId, line.CategoryId, line.BrandId, line.ProductId, lineGross);
+            discount += lineDiscount;
+
+            var lineNet = lineGross - lineDiscount;
             var lineImesi = lineNet * line.ImesiRate;
             var lineIva = (lineNet + lineImesi) * line.IvaRate;
             taxTotal += lineImesi + lineIva;
@@ -91,6 +146,7 @@ public class OrderService(
                 VariantId = line.VariantId,
                 Quantity = line.Quantity,
                 UnitPriceAtPurchase = line.UnitPrice,
+                LineDiscount = decimal.Round(lineDiscount, 2),
             });
         }
 
@@ -119,12 +175,13 @@ public class OrderService(
             OrderId = order.Id,
             Provider = initiation.Provider,
             ProviderReference = initiation.ProviderReference,
+            CheckoutUrl = initiation.CheckoutUrl,
             Status = PaymentStatus.Pending,
             Amount = order.Total,
         });
         await payments.SaveChangesAsync();
 
-        return order;
+        return new CheckoutResult(order, initiation.CheckoutUrl);
     }
 
     public async Task<Order> ConfirmPaymentAsync(Guid orderId, bool approved)
@@ -170,6 +227,7 @@ public class OrderService(
     {
         var order = await GetByIdAsync(orderId);
         var items = await orderItems.FindAsync(oi => oi.OrderId == orderId);
+        var previousStatus = order.Status;
 
         OrderStateMachine.Transition(order, newStatus);
 
@@ -187,19 +245,78 @@ public class OrderService(
                 await FulfillStockAsync(item.VariantId, item.Quantity);
             }
         }
+        else if (newStatus == OrderStatus.Refunded)
+        {
+            // The actual money return is done MANUALLY in the payment provider (Mercado
+            // Pago / dLocal) — there is no automated refund. We mark the payment row so our
+            // records match.
+            var payment = (await payments.FindAsync(p => p.OrderId == orderId)).FirstOrDefault();
+            if (payment is not null)
+            {
+                payment.Status = PaymentStatus.Refunded;
+                payments.Update(payment);
+                await payments.SaveChangesAsync();
+            }
+
+            // Stock: if the order was refunded from Paid, the goods were only reserved and
+            // never shipped, so release the reservation back to sellable — unambiguously
+            // correct. Refunds AFTER shipment (Shipped/Delivered) are NOT auto-restocked:
+            // the goods physically left, and whether a return is resalable is a manual call.
+            if (previousStatus == OrderStatus.Paid)
+            {
+                foreach (var item in items)
+                {
+                    await ReleaseStockAsync(item.VariantId, item.Quantity);
+                }
+            }
+        }
 
         orders.Update(order);
         await orders.SaveChangesAsync();
         return order;
     }
 
-    public async Task<PagedResult<Order>> ListAllAsync(int page, int pageSize)
+    public async Task<int> CancelStalePaymentPendingAsync(TimeSpan olderThan)
+    {
+        var cutoff = DateTime.UtcNow - olderThan;
+        var stale = await orders.FindAsync(o => o.Status == OrderStatus.PaymentPending && o.PlacedAt < cutoff);
+
+        foreach (var order in stale)
+        {
+            var items = await orderItems.FindAsync(oi => oi.OrderId == order.Id);
+
+            OrderStateMachine.Transition(order, OrderStatus.Cancelled);
+            foreach (var item in items)
+            {
+                await ReleaseStockAsync(item.VariantId, item.Quantity);
+            }
+
+            // Keep the payment record consistent with the cancelled order.
+            var payment = (await payments.FindAsync(p => p.OrderId == order.Id)).FirstOrDefault();
+            if (payment is not null && payment.Status == PaymentStatus.Pending)
+            {
+                payment.Status = PaymentStatus.Rejected;
+                payments.Update(payment);
+            }
+
+            orders.Update(order);
+        }
+
+        if (stale.Count > 0)
+        {
+            await orders.SaveChangesAsync();
+        }
+
+        return stale.Count;
+    }
+
+    public async Task<PagedResult<Order>> ListAllAsync(int page, int pageSize, OrderStatus? status = null)
     {
         page = page < 1 ? 1 : page;
         pageSize = Math.Clamp(pageSize, 1, MaxPageSize);
 
         var (items, total) = await orders.GetPagedAsync<DateTime>(
-            predicate: null,
+            predicate: status == null ? null : o => o.Status == status,
             orderBy: o => o.PlacedAt,
             page,
             pageSize,

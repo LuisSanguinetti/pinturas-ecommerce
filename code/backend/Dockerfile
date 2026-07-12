@@ -19,4 +19,7 @@ COPY --from=build /app .
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
+# Run as the non-root user shipped with the aspnet base image.
+USER app
+
 ENTRYPOINT ["dotnet", "Backend.WebApi.dll"]

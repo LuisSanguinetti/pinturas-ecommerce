@@ -11,5 +11,10 @@ namespace Backend.BusinessLogic.Payments;
 public class PendingPaymentGatewayService : IPaymentGatewayService
 {
     public Task<PaymentInitiationResult> InitiatePaymentAsync(Order order)
-        => Task.FromResult(new PaymentInitiationResult("MercadoPago", $"pending-{order.Id}"));
+        // No CheckoutUrl yet — the storefront shows "payment pending" instead of redirecting.
+        => Task.FromResult(new PaymentInitiationResult("MercadoPago", $"pending-{order.Id}", CheckoutUrl: null));
+
+    public Task<PaymentWebhookEvent?> ParseWebhookAsync(string body, IReadOnlyDictionary<string, string> headers)
+        // Surfaced as 501 by the webhook endpoint until a real provider is configured.
+        => throw new NotSupportedException("No payment provider is configured yet.");
 }

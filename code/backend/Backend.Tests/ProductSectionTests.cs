@@ -1,4 +1,5 @@
 using Backend.BusinessLogic.Catalog;
+using Backend.BusinessLogic.Promotions;
 using Backend.Domain.Entities;
 
 namespace Backend.Tests;
@@ -9,7 +10,12 @@ public class ProductSectionTests
         => new(
             TestDbContextFactory.Repo<Product>(ctx),
             TestDbContextFactory.Repo<Variant>(ctx),
-            TestDbContextFactory.Repo<Inventory>(ctx));
+            TestDbContextFactory.Repo<Inventory>(ctx),
+            new PromotionService(
+                TestDbContextFactory.Repo<Promotion>(ctx),
+                TestDbContextFactory.Repo<PromotionTarget>(ctx),
+                TestDbContextFactory.Repo<Category>(ctx),
+                new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()));
 
     [Fact]
     public async Task List_FiltersBySection()
@@ -25,12 +31,12 @@ public class ProductSectionTests
         await service.CreateAsync("A2", "Brake Cleaner", null, automotriz.Id, null, null, 100m, 0.22m, 0m, null);
         await service.CreateAsync("C1", "Wall Paint", null, casa.Id, null, null, 100m, 0.22m, 0m, null);
 
-        var automotrizProducts = await service.ListAsync(automotriz.Id, null, null, 1, 20);
-        var casaProducts = await service.ListAsync(casa.Id, null, null, 1, 20);
+        var automotrizProducts = await service.ListAsync(automotriz.Id, null, null, null, 1, 20);
+        var casaProducts = await service.ListAsync(casa.Id, null, null, null, 1, 20);
 
         Assert.Equal(2, automotrizProducts.Total);
         Assert.Equal(1, casaProducts.Total);
-        Assert.All(automotrizProducts.Items, p => Assert.Equal(automotriz.Id, p.SectionId));
+        Assert.All(automotrizProducts.Items, l => Assert.Equal(automotriz.Id, l.Product.SectionId));
     }
 
     [Fact]
@@ -45,7 +51,7 @@ public class ProductSectionTests
         await service.CreateAsync("C1", "Wall Paint", null, section.Id, null, null, 100m, 0.22m, 0m, null);
         await service.CreateAsync("U1", "Unassigned", null, null, null, null, 100m, 0.22m, 0m, null);
 
-        var all = await service.ListAsync(null, null, null, 1, 20);
+        var all = await service.ListAsync(null, null, null, null, 1, 20);
 
         Assert.Equal(2, all.Total);
     }

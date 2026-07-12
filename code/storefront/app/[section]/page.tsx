@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getSectionBySlug, getCategories, getProducts } from '../lib/api';
 import { ProductCard } from '../components/ProductCard';
+import { Pager } from '../components/Pager';
 
 type Params = { section: string };
 type Search = { [key: string]: string | string[] | undefined };
@@ -27,8 +28,9 @@ export default async function SectionPage({
   searchParams: Promise<Search>;
 }) {
   const { section: slug } = await params;
-  const { category } = await searchParams;
+  const { category, page: pageParam } = await searchParams;
   const categoryId = typeof category === 'string' ? category : undefined;
+  const page = Number(typeof pageParam === 'string' ? pageParam : '1') || 1;
 
   const section = await getSectionBySlug(slug);
   if (!section) {
@@ -37,8 +39,11 @@ export default async function SectionPage({
 
   const [categories, products] = await Promise.all([
     getCategories(section.id),
-    getProducts({ sectionId: section.id, categoryId, pageSize: 24 }),
+    getProducts({ sectionId: section.id, categoryId, page, pageSize: 24 }),
   ]);
+
+  const pageHref = (p: number) =>
+    `/${slug}?${new URLSearchParams({ ...(categoryId ? { category: categoryId } : {}), page: String(p) })}`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -74,11 +79,14 @@ export default async function SectionPage({
       {products.items.length === 0 ? (
         <p className="text-zinc-500">No hay productos en esta sección todavía.</p>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {products.items.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {products.items.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+          <Pager page={products.page} pageSize={products.pageSize} total={products.total} makeHref={pageHref} />
+        </>
       )}
     </div>
   );

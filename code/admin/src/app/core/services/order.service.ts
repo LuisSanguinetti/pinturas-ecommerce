@@ -10,9 +10,12 @@ export class OrderService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiBaseUrl}/orders`;
 
-  // Admin: paginated list of all orders (newest first).
-  list(page = 1, pageSize = 20): Observable<Paged<Order>> {
-    const params = new HttpParams().set('page', String(page)).set('pageSize', String(pageSize));
+  // Admin: paginated list of all orders (newest first), optionally by status.
+  list(page = 1, pageSize = 20, status?: OrderStatus): Observable<Paged<Order>> {
+    let params = new HttpParams().set('page', String(page)).set('pageSize', String(pageSize));
+    if (status !== undefined) {
+      params = params.set('status', String(status));
+    }
     return this.http.get<Paged<Order>>(this.baseUrl, { params });
   }
 

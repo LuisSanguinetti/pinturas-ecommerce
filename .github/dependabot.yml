@@ -1,0 +1,22 @@
+# Weekly dependency update PRs for all four ecosystems in the monorepo.
+version: 2
+updates:
+  - package-ecosystem: "nuget"
+    directory: "/code/backend"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "npm"
+    directory: "/code/admin"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "npm"
+    directory: "/code/storefront"
+    schedule:
+      interval: "weekly"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"

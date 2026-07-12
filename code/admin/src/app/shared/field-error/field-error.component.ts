@@ -23,11 +23,11 @@ export class FieldErrorComponent {
     if (!errors) {
       return '';
     }
-    if (errors['required']) return 'Required.';
-    if (errors['email']) return 'Enter a valid email.';
-    if (errors['min']) return `Must be at least ${errors['min'].min}.`;
-    if (errors['max']) return `Must be at most ${errors['max'].max}.`;
-    if (errors['minlength']) return `Too short (min ${errors['minlength'].requiredLength}).`;
-    return 'Invalid value.';
+    if (errors['required']) return 'Requerido.';
+    if (errors['email']) return 'Ingresá un email válido.';
+    if (errors['min']) return `Debe ser al menos ${errors['min'].min}.`;
+    if (errors['max']) return `Debe ser como máximo ${errors['max'].max}.`;
+    if (errors['minlength']) return `Muy corto (mín. ${errors['minlength'].requiredLength}).`;
+    return 'Valor inválido.';
   }
 }

@@ -16,15 +16,15 @@ export class LayoutComponent {
   readonly user = this.auth.user;
 
   readonly nav = [
-    { path: '/dashboard', label: 'Dashboard' },
-    { path: '/products', label: 'Products' },
-    { path: '/categories', label: 'Categories' },
-    { path: '/brands', label: 'Brands' },
-    { path: '/sections', label: 'Sections' },
-    { path: '/promotions', label: 'Promotions' },
-    { path: '/orders', label: 'Orders' },
-    { path: '/import', label: 'Import' },
-    { path: '/activity', label: 'Activity log' },
+    { path: '/dashboard', label: 'Panel' },
+    { path: '/products', label: 'Productos' },
+    { path: '/categories', label: 'Categorías' },
+    { path: '/brands', label: 'Marcas' },
+    { path: '/sections', label: 'Secciones' },
+    { path: '/promotions', label: 'Promociones' },
+    { path: '/orders', label: 'Pedidos' },
+    { path: '/import', label: 'Importar' },
+    { path: '/activity', label: 'Registro de actividad' },
   ];
 
   logout(): void {

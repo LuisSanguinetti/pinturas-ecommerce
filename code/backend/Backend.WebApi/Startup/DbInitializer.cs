@@ -18,6 +18,7 @@ public static class DbInitializer
     // The dev-only default committed in appsettings.Development.json. Guarded so it
     // can never silently become a real admin outside Development.
     private const string PlaceholderPassword = "ChangeMe_123!";
+    private const long MigrationLockKey = 5426702478142961L;
 
     public static async Task InitializeAsync(WebApplication app)
     {
@@ -25,10 +26,44 @@ public static class DbInitializer
         var services = scope.ServiceProvider;
 
         var db = services.GetRequiredService<AppDbContext>();
-        await db.Database.MigrateAsync();
+        if (db.Database.IsNpgsql())
+        {
+            await db.Database.OpenConnectionAsync();
+            try
+            {
+                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_lock({0})", MigrationLockKey);
+                await db.Database.MigrateAsync();
+                await SeedSectionsAsync(db);
+                await SeedAdminAsync(app, db, services);
+                await SeedDemoDataAsync(app, db, services);
+            }
+            finally
+            {
+                await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_unlock({0})", MigrationLockKey);
+                await db.Database.CloseConnectionAsync();
+            }
 
+            return;
+        }
+
+        await db.Database.MigrateAsync();
         await SeedSectionsAsync(db);
         await SeedAdminAsync(app, db, services);
+        await SeedDemoDataAsync(app, db, services);
+    }
+
+    // Development-only: fills every domain object with a demo catalog + a sample
+    // order so a fresh dev DB shows the whole system. Idempotent and never runs
+    // outside Development (see DemoDataSeeder).
+    private static async Task SeedDemoDataAsync(WebApplication app, AppDbContext db, IServiceProvider services)
+    {
+        if (!app.Environment.IsDevelopment())
+        {
+            return;
+        }
+
+        var hasher = services.GetRequiredService<IPasswordHasherService>();
+        await DemoDataSeeder.SeedAsync(db, hasher);
     }
 
     private static async Task SeedAdminAsync(WebApplication app, AppDbContext db, IServiceProvider services)
@@ -47,6 +82,9 @@ public static class DbInitializer
             logger.LogWarning("No Seed:Admin credentials configured — skipping initial admin seed.");
             return;
         }
+
+        // Keep in sync with AuthService's email normalization (lowercased storage).
+        email = email.Trim().ToLowerInvariant();
 
         // Fail fast: never let the committed dev placeholder become a real admin in a
         // non-Development environment.

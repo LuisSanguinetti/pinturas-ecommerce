@@ -1,11 +1,16 @@
+using Backend.BusinessLogic.Orders;
 using Backend.DataAccess.Context;
 using Backend.Domain.Entities;
+using Backend.Domain.Enums;
 
 namespace Backend.Tests;
 
 // Small seeding helpers so tests read clearly.
 internal static class TestData
 {
+    // Minimal valid fulfilment info for checkout tests.
+    public static CheckoutInfo Pickup() => new(DeliveryMethod.Pickup, "099 123 456", null, null, null);
+
     public static async Task<Product> AddProductAsync(
         AppDbContext ctx, decimal basePrice, decimal ivaRate = 0.22m, decimal imesiRate = 0m, string? code = null)
     {

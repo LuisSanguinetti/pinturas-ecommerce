@@ -6,14 +6,14 @@ import { AuthService } from '../../core/services/auth.service';
   selector: 'app-dashboard',
   imports: [RouterLink],
   template: `
-    <h1>Dashboard</h1>
-    <p class="muted">Welcome, {{ user()?.fullName ?? user()?.email }}.</p>
+    <h1>Panel</h1>
+    <p class="muted">Bienvenido, {{ user()?.fullName ?? user()?.email }}.</p>
 
     <div class="cards">
-      <a class="panel card" routerLink="/products"><h3>Products</h3><span class="muted">Catalog & variants</span></a>
-      <a class="panel card" routerLink="/orders"><h3>Orders</h3><span class="muted">Fulfilment & payments</span></a>
-      <a class="panel card" routerLink="/promotions"><h3>Promotions</h3><span class="muted">Discounts</span></a>
-      <a class="panel card" routerLink="/import"><h3>Import</h3><span class="muted">Seed from MVD Factura</span></a>
+      <a class="panel card" routerLink="/products"><h3>Productos</h3><span class="muted">Catálogo y variantes</span></a>
+      <a class="panel card" routerLink="/orders"><h3>Pedidos</h3><span class="muted">Entregas y pagos</span></a>
+      <a class="panel card" routerLink="/promotions"><h3>Promociones</h3><span class="muted">Descuentos</span></a>
+      <a class="panel card" routerLink="/import"><h3>Importar</h3><span class="muted">Sembrar desde MVD Factura</span></a>
     </div>
   `,
   styles: [`

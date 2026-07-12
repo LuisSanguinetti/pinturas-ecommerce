@@ -1,3 +1,4 @@
+using Backend.BusinessLogic.Promotions;
 using Backend.DataAccess.Repositories;
 using Backend.Domain.Entities;
 
@@ -8,7 +9,9 @@ public class CartService(
     IRepository<CartItem> cartItems,
     IRepository<Variant> variants,
     IRepository<Product> products,
-    IRepository<Inventory> inventories) : ICartService
+    IRepository<Inventory> inventories,
+    IUnitOfWork unitOfWork,
+    IPromotionService promotionService) : ICartService
 {
     public async Task<CartView> GetOrCreateCartAsync(Guid? customerId, Guid? cartToken)
     {
@@ -30,6 +33,7 @@ public class CartService(
                 Id = Guid.NewGuid(),
                 CustomerId = customerId,
                 SessionToken = cartToken ?? Guid.NewGuid(),
+                CreatedAt = DateTime.UtcNow,
             };
             await carts.AddAsync(cart);
             await carts.SaveChangesAsync();
@@ -114,23 +118,65 @@ public class CartService(
 
         foreach (var item in anonymousItems)
         {
+            // Cap the merged quantity at available stock so a login-time merge can't
+            // create an oversold cart (checkout would otherwise reject it later).
+            var available = await AvailableStockAsync(item.VariantId);
             var match = customerItems.FirstOrDefault(ci => ci.VariantId == item.VariantId);
             if (match is not null)
             {
-                match.Quantity += item.Quantity;
-                cartItems.Update(match);
+                match.Quantity = Math.Min(match.Quantity + item.Quantity, available);
+                if (match.Quantity <= 0)
+                {
+                    cartItems.Remove(match);
+                }
+                else
+                {
+                    cartItems.Update(match);
+                }
+
                 cartItems.Remove(item);
             }
             else
             {
-                item.CartId = customerCart.Id;
-                cartItems.Update(item);
+                var quantity = Math.Min(item.Quantity, available);
+                if (quantity <= 0)
+                {
+                    cartItems.Remove(item);
+                }
+                else
+                {
+                    item.Quantity = quantity;
+                    item.CartId = customerCart.Id;
+                    cartItems.Update(item);
+                }
             }
         }
 
         carts.Remove(anonymous);
         await cartItems.SaveChangesAsync();
         return await LoadViewAsync(customerCart);
+    }
+
+    public async Task<int> PurgeStaleAnonymousCartsAsync(TimeSpan olderThan)
+    {
+        var cutoff = DateTime.UtcNow - olderThan;
+        var stale = await carts.FindAsync(c => c.CustomerId == null && c.CreatedAt < cutoff);
+        var staleIds = stale.Select(c => c.Id).ToHashSet();
+
+        if (staleIds.Count == 0)
+        {
+            return 0;
+        }
+
+        // Delete items then carts atomically so a failure between them can't leave
+        // orphaned rows.
+        var deleted = 0;
+        await unitOfWork.ExecuteAsync(async () =>
+        {
+            await cartItems.DeleteWhereAsync(ci => staleIds.Contains(ci.CartId));
+            deleted = await carts.DeleteWhereAsync(c => staleIds.Contains(c.Id));
+        });
+        return deleted;
     }
 
     // Soft availability check at cart time. The authoritative reservation (with the
@@ -151,6 +197,14 @@ public class CartService(
         }
     }
 
+    // Sellable units for a variant (on-hand minus reserved). No inventory row =
+    // untracked = treated as unlimited so it isn't force-clamped to zero.
+    private async Task<int> AvailableStockAsync(Guid variantId)
+    {
+        var inventory = (await inventories.FindAsync(i => i.VariantId == variantId)).FirstOrDefault();
+        return inventory is null ? int.MaxValue : Math.Max(0, inventory.QuantityOnHand - inventory.QuantityReserved);
+    }
+
     private async Task<CartItem> GetOwnedItemAsync(Guid cartId, Guid itemId)
     {
         var item = await cartItems.GetByIdAsync(itemId) ?? throw new KeyNotFoundException($"Cart item '{itemId}' not found.");
@@ -168,6 +222,7 @@ public class CartService(
     {
         var items = await cartItems.FindAsync(ci => ci.CartId == cart.Id);
         var lines = new List<CartLine>(items.Count);
+        var promotions = await promotionService.BuildEvaluatorAsync();
 
         foreach (var item in items)
         {
@@ -177,6 +232,11 @@ public class CartService(
             var unitPrice = variant?.PriceOverride ?? product?.BasePrice ?? 0m;
             var label = variant is not null ? $"{variant.Color} · {variant.SizeLiters} L" : string.Empty;
 
+            var lineDiscount = product is not null
+                ? promotions.LineDiscount(
+                    product.SectionId, product.CategoryId, product.BrandId, product.Id, unitPrice * item.Quantity)
+                : 0m;
+
             lines.Add(new CartLine(
                 item.Id,
                 item.VariantId,
@@ -185,7 +245,8 @@ public class CartService(
                 label,
                 unitPrice,
                 item.Quantity,
-                product?.ImageUrl));
+                product?.ImageUrl,
+                decimal.Round(lineDiscount, 2)));
         }
 
         return new CartView(cart, lines);
