@@ -13,6 +13,7 @@ jobs:
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     permissions:
+      actions: read # required so the PR diff-range analysis can read the workflow run (private repos)
       security-events: write
       contents: read
     strategy:
