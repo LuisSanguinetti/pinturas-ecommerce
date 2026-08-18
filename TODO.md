@@ -1,15 +1,16 @@
 # TODO — open items (consolidated 2026-07-08)
 
-> Completed work is removed — see git history. Reflects the 2026-07-08 security/
-> correctness audit **and the fixes applied right after it**. Backend builds clean,
-> 65/65 tests pass, admin builds clean, all fixes verified against the live stack.
+> Completed work is removed — see git history. Backend builds clean, **69/69 tests
+> pass**, admin builds clean, all fixes verified against the live stack.
 >
-> Shipped so far (now removed): S1 CSRF Origin/Referer guard, S2 login timing
-> equalization, S3 config discount cap, N5 sitemap paging, N6 cart-merge stock
-> clamp, A4 atomic purge, #20 audit actor-IP + correlation-id, R1 refund releases
-> pre-shipment stock + warns, P2 cart/checkout discount preview, P3 product-detail
-> antes/ahora, JSON-LD XSS escaping, targeted promotions + per-line discounts
-> (ADR 0004), cookie auth, Spanish admin, demo seed, search index, migration lock.
+> Shipped so far (now removed): S1 CSRF guard, S2 login timing, S3 config discount
+> cap, N5 sitemap paging, N6 cart-merge stock clamp, A4 atomic purge, #20 audit
+> IP + correlation-id, R1 refund releases pre-shipment stock, P1 **admin promotion-
+> targets UI** (create/edit/delete targeted promos, verified E2E) + promotion
+> service hardening (UTC dates, atomic target swap), P2/P3 discount visibility,
+> JSON-LD XSS escaping, targeted promotions + per-line discounts (ADR 0004), cookie
+> auth, Spanish admin, demo seed, search index, migration lock. CodeQL workflow
+> removed (needs paid GHAS on private repos).
 
 ---
 
@@ -43,16 +44,12 @@ call by design (admin is warned). Nothing open on correctness.
 
 ---
 
-## 🎯 Promotions — follow-ups (ADR 0004 phase 2+; core + storefront DONE)
+## 🎯 Promotions — follow-ups (ADR 0004; core + admin UI + storefront DONE)
 
-- **P1. Admin UI for promotion targets.** Engine supports Section/Category/Brand/
-  Product targets, but the admin form still only creates store-wide promos; targets
-  are seed-only today. The one substantial promotions piece left — needs backend
-  (targets in Promotion request/response + service CRUD) + an Angular target picker.
 - **P4. Coupons (`Code`), conditions (min subtotal/qty), usage limits.** Reserved
-  in the ADR; not built — larger phase-2 feature.
-- (Done: listing antes/ahora, product-detail antes/ahora, cart + checkout discount
-  preview, per-line discount stored on orders, config max-discount cap.)
+  in the ADR; not built — larger phase-2 feature. Only remaining promotions work.
+- (Done: targeting engine, **admin target picker (P1)**, listing/detail/cart/
+  checkout antes-ahora, per-line discount on orders, config max-discount cap.)
 
 ---
 
@@ -65,6 +62,25 @@ call by design (admin is warned). Nothing open on correctness.
 
 ---
 
+## 🚀 Release / go-live — NOT STARTED (nothing is deployed)
+
+The app runs locally (Docker) but has never been deployed. Even setting payments +
+invoicing aside, going live needs:
+
+- **Deploy to Render** — create the 3 services + managed Postgres from `render.yaml`
+  (currently a blueprint only).
+- **Region** → change `oregon` placeholder to **`sao-paulo`** (all services + DB).
+- **Real admin credentials** — set `Seed__Admin__Email/Password` in the Render
+  dashboard (prod refuses the committed placeholder).
+- **Custom domain(s)** — needed for SEO and to flip the session cookie from
+  `SameSite=None` to **`Lax`** once storefront + API share a registrable domain
+  (set `Cookies__SameSite`). Update `Cors__AllowedOrigins` + `NEXT_PUBLIC_*` to real domains.
+- **Admin API URL** — `environment.Production.ts` still has a placeholder; set the
+  real prod API URL before building the Angular admin.
+- **Real catalog data** — load the client's actual products/prices (see importer
+  below) instead of demo seed.
+- **Account spending limits** — configure at subscribe time (client's account).
+
 ## 💳 Payments — blocked on credentials (seam ready; method still to define)
 
 Seam in place: `IPaymentGatewayService`, `CheckoutUrl` → storefront redirect,
@@ -73,6 +89,21 @@ idempotent webhook (501 stub). When credentials/method arrive:
 2. Real gateway (hosted checkout only, never card data) **+ webhook signature
    verification (S4) + tests**.
 3. Drive Payment rows from real webhook events (plumbing exists; refund path too).
+
+### ⚠️ BEFORE RELEASE — payment hardening + testing (do NOT go live without this)
+The payment path handles money, so once the real gateway is wired it must be
+security-reviewed and tested before launch:
+- **Webhook signature verification** (S4) — reject any unsigned/forged callback.
+- **Idempotency / replay** — the same webhook delivered twice must not double-pay,
+  double-ship, or double-invoice (test replays explicitly).
+- **Amount/currency integrity** — confirm the amount the provider reports matches
+  the order total server-side; never trust the redirect/client for paid state.
+- **Order-state races** — a webhook arriving during checkout/cancel/refund must not
+  corrupt state (only `PaymentPending → Paid/PaymentFailed` is valid).
+- **Failure & timeout handling** — provider down / no callback → the stale-order
+  expiry job already cancels + releases stock; verify it end-to-end.
+- **Integration tests** covering all of the above, plus a sandbox test with real
+  Mercado Pago/dLocal test credentials before real money flows.
 
 ## ⏸️ Blocked on client / provider
 
@@ -89,13 +120,21 @@ idempotent webhook (501 stub). When credentials/method arrive:
 
 ---
 
-## Suggested order (unblocked)
+## Release blockers (excluding payments + MVD Factura, which the user knows)
 
-1. **P1 admin promotion-targets UI** — the one remaining non-blocked feature; lets
-   the client create category/brand/product promos (today seed-only).
-2. **P4 coupons** — if the client wants codes/conditions (bigger; after P1).
-3. V3-17 emails once a provider is chosen (unblocks full password reset).
+To actually go live, these still stand — most are in sections above:
+1. **Product images / object storage** (R2/S3 bucket + upload UI) — no way to add real photos today.
+2. **Real catalog data** (run importer on the client's real export).
+3. **Legal pages content** (#31 — privacy policy required by Ley 18.331; client text).
+4. **Password-reset + order emails** (V3-17 — needs email provider).
+5. **Deployment / go-live** (section above — Render, domain, env, region).
+6. **Shipping costs** — only if delivering (pickup-only can launch without).
 
-Everything else open is blocked on the client/provider (payments method + webhook
-signature S4, legal text, email provider, CFE, images bucket, analytics, shipping)
-or is a document-only ops note (S5).
+## Suggested order (unblocked, buildable now)
+
+1. **Object storage + image upload** (R2 or S3 — one decision) — biggest usability gap.
+2. **V3-17 emails** (Resend/SES — one decision) — order confirmation + password reset.
+3. **P4 coupons** — if the client wants codes/conditions.
+
+Blocked on client/provider: payments method + webhook signature (S4), MVD Factura
+CFE approach, real importer export, legal text, analytics, shipping. Ops note: S5.
