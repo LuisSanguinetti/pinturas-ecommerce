@@ -25,9 +25,13 @@ async function call<T>(path: string, init: RequestInit & { headers?: Record<stri
   return (await res.json()) as T;
 }
 
-// Headers for the current identity: cookie session if logged in, else the cart token.
-function identityHeaders(loggedIn: boolean, cartToken: string): Record<string, string> {
-  return loggedIn ? {} : { 'X-Cart-Token': cartToken };
+// Always send the cart token. If the session cookie is valid the backend uses the
+// customer cart and ignores the token; if the cookie is missing/expired/revoked it
+// falls back to THIS token cart instead of creating a brand-new cart on every request
+// (which is what made previously-added items disappear when `sf.session` and the
+// cookie went out of sync). `loggedIn` is kept for call-site clarity.
+function identityHeaders(_loggedIn: boolean, cartToken: string): Record<string, string> {
+  return { 'X-Cart-Token': cartToken };
 }
 
 export const cartApi = {
