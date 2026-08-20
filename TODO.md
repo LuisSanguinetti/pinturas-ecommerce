@@ -14,6 +14,30 @@
 
 ---
 
+## 📋 Client decisions (meeting 2026-08-19) — now defined
+
+1. **Invoicing = MANUAL (Option C).** On a paid order, **notify the company** (email +
+   an admin "pending invoicing" queue) with the order's MVD Factura **item codes + tax**;
+   staff emit the CFE **by hand** in MVD Factura. No API/XML. → Build `IInvoiceService`
+   as notify + back-office view; unblocks the invoicing decision.
+2. **Prices are TAX-INCLUSIVE.** ⚠️ Prices already include IVA/IMESI. **Change the
+   pricing engine**: today it treats prices as NET and adds tax on top — must switch to
+   gross prices and **back out** net + tax (for the CFE breakdown). Affects OrderService,
+   cart/checkout totals, importer, and the discounted line.
+3. **Shipping** = **free over a minimum purchase, else a paid flat fee** (get the
+   threshold $ and the fee $). Applies to Delivery; Pickup is free. Both methods offered.
+4. **Payments** = **bank transfer (offline)** + **Mercado Pago OR dLocal**. Transfer =
+   order goes "awaiting transfer", staff confirm → Paid. Pick MP vs dLocal (fees noted).
+5. **Filter by brand** on the storefront (API already supports `brandId`; needs UI).
+6. **Casa price restrictions**: some **Casa** prices have limits to publish on the web
+   (⚠️ clarify the exact rule — minimum price? don't publish some? supplier agreement?).
+   **Automotriz is free** (no restriction).
+7. **Product data is dirty**: their export has **duplicates, wrong codes, wrong prices** →
+   need a **cleaned file**; importer must dedup on code + report anomalies before commit.
+8. **Demo**: client wants to review the **Automotriz** section next.
+
+---
+
 ## 🔒 Security — remaining open
 
 ### S4. Webhook signature verification — at payment-integration time
@@ -56,9 +80,11 @@ call by design (admin is warned). Nothing open on correctness.
 ## 🎨 UX / content — open
 
 - **#31. Legal pages content** (Ley 18.331) — stubs live; text pending client.
-- **V3-17. Transactional emails** (order confirmation, password reset) — needs a
-  provider decision (Resend/SES) → then an `IEmailService` seam like payments.
-  Password reset is the missing half of self-service auth recovery.
+- **V3-17. Transactional emails + password recovery** — **client requirement
+  (confirmed)**. Needs an email-sending provider (Resend/SES) + a sending address on
+  the store domain, then an `IEmailService` seam like payments. Covers: order
+  confirmation email **and the "forgot my password" self-service reset flow**
+  (which does not exist yet — this is the password-recovery system the client asked for).
 
 ---
 
@@ -81,14 +107,17 @@ invoicing aside, going live needs:
   below) instead of demo seed.
 - **Account spending limits** — configure at subscribe time (client's account).
 
-## 💳 Payments — blocked on credentials (seam ready; method still to define)
+## 💳 Payments — method defined; blocked on credentials
 
-Seam in place: `IPaymentGatewayService`, `CheckoutUrl` → storefront redirect,
-idempotent webhook (501 stub). When credentials/method arrive:
-1. `external_reference` / idempotency key on payment creation.
-2. Real gateway (hosted checkout only, never card data) **+ webhook signature
-   verification (S4) + tests**.
-3. Drive Payment rows from real webhook events (plumbing exists; refund path too).
+**Defined:** **bank transfer (offline)** + **Mercado Pago OR dLocal** (pick one). Seam in
+place: `IPaymentGatewayService`, `CheckoutUrl` → storefront redirect, idempotent webhook
+(501 stub). To finish:
+1. **Transfer path** — offline method (order → awaiting transfer → staff confirm → Paid);
+   no gateway needed, buildable now.
+2. `external_reference` / idempotency key on payment creation (MP/dLocal).
+3. Real gateway (hosted checkout only, never card data) **+ webhook signature
+   verification (S4) + tests** — needs the client's MP/dLocal credentials.
+4. Drive Payment rows from real webhook events (plumbing exists; refund path too).
 
 ### ⚠️ BEFORE RELEASE — payment hardening + testing (do NOT go live without this)
 The payment path handles money, so once the real gateway is wired it must be
@@ -105,18 +134,41 @@ security-reviewed and tested before launch:
 - **Integration tests** covering all of the above, plus a sandbox test with real
   Mercado Pago/dLocal test credentials before real money flows.
 
+## 🧱 To build — defined by the client (2026-08-19), not started
+
+- **Tax-inclusive pricing (big change).** Prices include IVA/IMESI. Switch OrderService
+  from "net + tax on top" to **gross prices** and back out net + tax; the discounted line
+  and the CFE breakdown derive from gross. Update the importer (prices are gross). Add
+  tests for the new math.
+- **Manual invoicing (`IInvoiceService`).** On Paid: send the company an email + add an
+  admin **"pending invoicing" queue** showing order items with their MVD Factura codes +
+  net/IVA breakdown, so staff emit the CFE by hand. No API/XML.
+- **Bank-transfer payment path.** New offline method: order → "awaiting transfer", staff
+  confirm receipt → Paid. Alongside MP/dLocal (hosted checkout).
+- **Shipping.** Free over a minimum purchase, else a flat fee (get $ threshold + $ fee).
+  Delivery only; Pickup free. Add shipping cost to the order total.
+- **Casa price restriction.** Some Casa prices can't be published freely — enforce the
+  rule once clarified (min price? exclude products?). Automotriz unrestricted.
+- **Importer data hygiene.** Client export has duplicates / wrong codes / wrong prices —
+  dedup on code, report anomalies in dry-run, never commit bad rows silently.
+
 ## ⏸️ Blocked on client / provider
 
-- **CFE / MVD Factura invoicing** — approach undefined (API vs XML vs manual); keep
-  behind `IInvoiceService`, don't build until confirmed. Per-line discounts already
-  flow so the invoiced amount will be correct.
 - **Importer sample export** — parser pluggable/idempotent/dry-run; column mapping
-  unverified against a real file.
+  unverified against a real file. Needs the **cleaned** file (see data hygiene above).
 - **Product images** — R2/S3 bucket, upload UI, `next/image`, full CSP (CSP is the
   last XSS-hardening layer).
-- **Analytics** — per-customer (Ley 18.331, needs purpose/consent) and sales;
-  deferred by owner.
-- **Shipping costs/zones** — business decision.
+- **Sales analytics** — **requested by the client (confirmed)**: revenue over time,
+  best-sellers, sales by section (Automotriz/Casa). Build with Uruguay data-protection
+  law in mind (**Ley 18.331 / URCDP**): aggregate sales metrics are low-risk;
+  **per-customer profiling** needs a defined purpose + consent — keep the two separate.
+- **Online ↔ physical-store stock** — the client has a **physical shop that sells the
+  same inventory**. Today the store DB is the only source of stock, so an in-shop sale
+  won't reduce online stock → risk of overselling online. Decide the approach with the
+  client: (a) staff adjust stock in the admin, (b) periodic import, or (c) POS/stock
+  sync — depends on how their point-of-sale works.
+- **Shipping** — model defined (free over $X, else flat fee); build item above. Only
+  the exact **$ threshold + fee** are pending from the client.
 
 ---
 
