@@ -15,6 +15,7 @@ public sealed record PromotionMatch(decimal DiscountAmount, decimal DiscountedPr
 //     store-wide). A Category target also matches the category's descendants.
 //   - Per item, only the single best NON-stackable promotion applies; STACKABLE ones
 //     add on top. Total discount is capped at the line's net (never negative price).
+//   - Percentage = % of the line; Fixed = amount off each unit.
 public sealed class PromotionEvaluator
 {
     private readonly List<(Promotion Promotion, List<PromotionTarget> Targets)> _promotions;
@@ -43,9 +44,13 @@ public sealed class PromotionEvaluator
     }
 
     // Total discount for a line, given its net (unit * qty). Best non-stackable + all stackable.
-    public decimal LineDiscount(Guid? sectionId, Guid? categoryId, Guid? brandId, Guid productId, decimal lineNet)
+    // `quantity` is the number of units in the line: a Fixed promotion is an amount off
+    // EACH unit, so the listed "ahora" price, the cart and the order always agree, and
+    // splitting a purchase across orders gains nothing.
+    public decimal LineDiscount(
+        Guid? sectionId, Guid? categoryId, Guid? brandId, Guid productId, decimal lineNet, int quantity = 1)
     {
-        if (lineNet <= 0)
+        if (lineNet <= 0 || quantity <= 0)
         {
             return 0m;
         }
@@ -61,7 +66,7 @@ public sealed class PromotionEvaluator
                 continue;
             }
 
-            var amount = DiscountAmount(promotion, lineNet);
+            var amount = DiscountAmount(promotion, lineNet, quantity);
             if (promotion.Stackable)
             {
                 stackableSum += amount;
@@ -95,7 +100,7 @@ public sealed class PromotionEvaluator
                 continue;
             }
 
-            var amount = DiscountAmount(promotion, netPrice);
+            var amount = DiscountAmount(promotion, netPrice, 1);
             if (amount > topAmount)
             {
                 topAmount = amount;
@@ -149,8 +154,12 @@ public sealed class PromotionEvaluator
         return chain;
     }
 
-    private static decimal DiscountAmount(Promotion promotion, decimal net)
-        => promotion.DiscountType == DiscountType.Percentage
-            ? net * (promotion.Value / 100m)
-            : Math.Min(promotion.Value, net); // Fixed: absolute amount, capped at the line net
+    // A negative Value can never turn into a surcharge or eat into other discounts.
+    private static decimal DiscountAmount(Promotion promotion, decimal net, int quantity)
+    {
+        var value = Math.Max(0m, promotion.Value);
+        return promotion.DiscountType == DiscountType.Percentage
+            ? net * (Math.Min(value, 100m) / 100m)
+            : Math.Min(value * quantity, net); // Fixed: amount off each unit, capped at the line net
+    }
 }

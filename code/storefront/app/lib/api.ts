@@ -37,6 +37,7 @@ export const getCategories = (sectionId?: string) =>
 export function getProducts(opts: {
   sectionId?: string;
   categoryId?: string;
+  brandId?: string;
   q?: string;
   page?: number;
   pageSize?: number;
@@ -44,6 +45,7 @@ export function getProducts(opts: {
   const params = new URLSearchParams();
   if (opts.sectionId) params.set('sectionId', opts.sectionId);
   if (opts.categoryId) params.set('categoryId', opts.categoryId);
+  if (opts.brandId) params.set('brandId', opts.brandId);
   if (opts.q) params.set('q', opts.q);
   params.set('page', String(opts.page ?? 1));
   params.set('pageSize', String(opts.pageSize ?? 24));

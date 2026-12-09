@@ -2,9 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Backend.WebApi.Contracts;
 
-public record AddCartItemRequest(Guid VariantId, [Range(1, int.MaxValue)] int Quantity);
+// Upper bound mirrors CartService.MaxQuantityPerLine (the service enforces it too).
+public record AddCartItemRequest(Guid VariantId, [Range(1, 999)] int Quantity);
 
-public record UpdateCartItemRequest([Range(1, int.MaxValue)] int Quantity);
+public record UpdateCartItemRequest([Range(1, 999)] int Quantity);
 
 public record CartItemResponse(
     Guid Id,

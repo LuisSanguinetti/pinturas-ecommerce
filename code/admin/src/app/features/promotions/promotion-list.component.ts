@@ -178,14 +178,22 @@ export class PromotionListComponent implements OnInit {
     this.selectedTargets.update((targets) => targets.filter((_, i) => i !== index));
   }
 
+  // A UTC ISO date (…Z) → the "YYYY-MM-DDTHH:mm" a datetime-local input expects, in
+  // LOCAL wall-clock. Without this, editing shifted the dates by the local UTC offset
+  // on every save (the input reads its value as local; save re-converts local→UTC).
+  private toLocalInput(iso: string): string {
+    const d = new Date(iso);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().substring(0, 16);
+  }
+
   edit(promo: Promotion): void {
     this.editingId.set(promo.id);
     this.form.setValue({
       name: promo.name,
       discountType: promo.discountType,
       value: promo.value,
-      startsAt: promo.startsAt.substring(0, 16),
-      endsAt: promo.endsAt.substring(0, 16),
+      startsAt: this.toLocalInput(promo.startsAt),
+      endsAt: this.toLocalInput(promo.endsAt),
       stackable: promo.stackable,
     });
     this.selectedTargets.set([...(promo.targets ?? [])]);

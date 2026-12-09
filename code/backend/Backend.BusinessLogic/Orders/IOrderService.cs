@@ -26,7 +26,12 @@ public interface IOrderService
     // their stock reservations. Run periodically so abandoned checkouts can't
     // lock inventory forever. Returns how many orders were cancelled.
     Task<int> CancelStalePaymentPendingAsync(TimeSpan olderThan);
-    Task<Order> ConfirmPaymentAsync(Guid orderId, bool approved);
+
+    // Applies a payment result to a PaymentPending order. `paidAmount` is what the
+    // provider says was charged: when given it must equal the order total, otherwise
+    // PaymentAmountMismatchException is thrown and nothing changes. Throws
+    // InvalidOperationException (nothing changes) if the order already left PaymentPending.
+    Task<Order> ConfirmPaymentAsync(Guid orderId, bool approved, decimal? paidAmount = null);
     Task<Order> UpdateStatusAsync(Guid orderId, OrderStatus newStatus);
     Task<Order> GetByIdAsync(Guid orderId);
     Task<IReadOnlyList<Order>> ListByCustomerAsync(Guid customerId);

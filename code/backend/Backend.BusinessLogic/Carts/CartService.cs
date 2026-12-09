@@ -13,6 +13,10 @@ public class CartService(
     IUnitOfWork unitOfWork,
     IPromotionService promotionService) : ICartService
 {
+    // Upper bound for one cart line. Far above any real paint order, and far below
+    // the range where summing quantities could overflow an int into a negative line.
+    public const int MaxQuantityPerLine = 999;
+
     public async Task<CartView> GetOrCreateCartAsync(Guid? customerId, Guid? cartToken)
     {
         Cart? cart = null;
@@ -44,16 +48,22 @@ public class CartService(
 
     public async Task<CartView> AddItemAsync(Guid cartId, Guid variantId, int quantity)
     {
-        if (quantity <= 0)
-        {
-            throw new ArgumentException("Quantity must be greater than zero.", nameof(quantity));
-        }
+        EnsureValidQuantity(quantity);
 
         var cart = await carts.GetByIdAsync(cartId) ?? throw new KeyNotFoundException($"Cart '{cartId}' not found.");
-        _ = await variants.GetByIdAsync(variantId) ?? throw new KeyNotFoundException($"Variant '{variantId}' not found.");
+        var variant = await variants.GetByIdAsync(variantId) ?? throw new KeyNotFoundException($"Variant '{variantId}' not found.");
+
+        // A catalog row with no price (e.g. a bad import) is not for sale — never free.
+        var product = await products.GetByIdAsync(variant.ProductId);
+        if ((variant.PriceOverride ?? product?.BasePrice ?? 0m) <= 0m)
+        {
+            throw new InvalidOperationException("This product is not available for purchase.");
+        }
 
         var existingItem = (await cartItems.FindAsync(ci => ci.CartId == cartId && ci.VariantId == variantId)).FirstOrDefault();
-        var resultingQuantity = (existingItem?.Quantity ?? 0) + quantity;
+        // Both operands are bounded by MaxQuantityPerLine, so this sum cannot overflow.
+        var resultingQuantity = Math.Clamp(existingItem?.Quantity ?? 0, 0, MaxQuantityPerLine) + quantity;
+        EnsureValidQuantity(resultingQuantity);
         await EnsureStockAvailableAsync(variantId, resultingQuantity);
 
         if (existingItem is not null)
@@ -78,10 +88,7 @@ public class CartService(
 
     public async Task<CartView> UpdateItemQuantityAsync(Guid cartId, Guid itemId, int quantity)
     {
-        if (quantity <= 0)
-        {
-            throw new ArgumentException("Quantity must be greater than zero.", nameof(quantity));
-        }
+        EnsureValidQuantity(quantity);
 
         var cart = await carts.GetByIdAsync(cartId) ?? throw new KeyNotFoundException($"Cart '{cartId}' not found.");
         var item = await GetOwnedItemAsync(cartId, itemId);
@@ -120,11 +127,12 @@ public class CartService(
         {
             // Cap the merged quantity at available stock so a login-time merge can't
             // create an oversold cart (checkout would otherwise reject it later).
-            var available = await AvailableStockAsync(item.VariantId);
+            var available = Math.Min(await AvailableStockAsync(item.VariantId), MaxQuantityPerLine);
             var match = customerItems.FirstOrDefault(ci => ci.VariantId == item.VariantId);
             if (match is not null)
             {
-                match.Quantity = Math.Min(match.Quantity + item.Quantity, available);
+                // long arithmetic: two stored ints can't wrap negative while merging.
+                match.Quantity = (int)Math.Clamp((long)match.Quantity + item.Quantity, 0L, available);
                 if (match.Quantity <= 0)
                 {
                     cartItems.Remove(match);
@@ -138,7 +146,7 @@ public class CartService(
             }
             else
             {
-                var quantity = Math.Min(item.Quantity, available);
+                var quantity = Math.Clamp(item.Quantity, 0, available);
                 if (quantity <= 0)
                 {
                     cartItems.Remove(item);
@@ -177,6 +185,20 @@ public class CartService(
             deleted = await carts.DeleteWhereAsync(c => staleIds.Contains(c.Id));
         });
         return deleted;
+    }
+
+    private static void EnsureValidQuantity(int quantity)
+    {
+        if (quantity <= 0)
+        {
+            throw new ArgumentException("Quantity must be greater than zero.", nameof(quantity));
+        }
+
+        if (quantity > MaxQuantityPerLine)
+        {
+            throw new ArgumentException(
+                $"Quantity cannot exceed {MaxQuantityPerLine} units per product.", nameof(quantity));
+        }
     }
 
     // Soft availability check at cart time. The authoritative reservation (with the
@@ -234,7 +256,8 @@ public class CartService(
 
             var lineDiscount = product is not null
                 ? promotions.LineDiscount(
-                    product.SectionId, product.CategoryId, product.BrandId, product.Id, unitPrice * item.Quantity)
+                    product.SectionId, product.CategoryId, product.BrandId, product.Id,
+                    unitPrice * item.Quantity, item.Quantity)
                 : 0m;
 
             lines.Add(new CartLine(
