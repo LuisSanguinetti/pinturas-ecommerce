@@ -39,7 +39,15 @@ public class PaymentsController(
 
         try
         {
-            await orderService.ConfirmPaymentAsync(webhookEvent.OrderId, webhookEvent.Approved);
+            await orderService.ConfirmPaymentAsync(webhookEvent.OrderId, webhookEvent.Approved, webhookEvent.Amount);
+        }
+        catch (PaymentAmountMismatchException ex)
+        {
+            // Paid amount != order total: do NOT mark the order paid. Acknowledge (a retry
+            // would carry the same amount) and leave it for a human to resolve.
+            logger.LogCritical(
+                "Payment amount mismatch on order {OrderId}: expected {Expected}, provider reported {Reported}. Order left unpaid.",
+                ex.OrderId, ex.Expected, ex.Reported);
         }
         catch (InvalidOperationException)
         {

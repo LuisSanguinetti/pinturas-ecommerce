@@ -145,10 +145,11 @@ public class OrderServiceTests
 
         var order = (await CreateService(ctx).CheckoutAsync(customerId, cart.Id, TestData.Pickup())).Order;
 
+        // A fixed promotion is $30 off EACH unit: 2 units => 60 off, net 140, IVA 30.80.
         Assert.Equal(200m, order.Subtotal);
-        Assert.Equal(30m, order.Discount);
-        Assert.Equal(37.40m, order.TaxTotal);
-        Assert.Equal(207.40m, order.Total);
+        Assert.Equal(60m, order.Discount);
+        Assert.Equal(30.80m, order.TaxTotal);
+        Assert.Equal(170.80m, order.Total);
     }
 
     [Fact]

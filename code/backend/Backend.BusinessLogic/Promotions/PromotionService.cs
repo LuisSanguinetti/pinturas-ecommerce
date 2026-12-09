@@ -91,6 +91,7 @@ public class PromotionService(
         {
             throw new ArgumentException("EndsAt must be after StartsAt.");
         }
+        ValidateValue(discountType, value);
         ValidateTargets(targets);
 
         var promotion = new Promotion
@@ -129,6 +130,7 @@ public class PromotionService(
         {
             throw new ArgumentException("EndsAt must be after StartsAt.");
         }
+        ValidateValue(discountType, value);
         ValidateTargets(targets);
 
         var promotion = await promotions.GetByIdAsync(id)
@@ -197,6 +199,21 @@ public class PromotionService(
         DateTimeKind.Local => value.ToUniversalTime(),
         _ => DateTime.SpecifyKind(value, DateTimeKind.Utc),
     };
+
+    // Rejects values that can only be a typo: a discount of nothing, a negative one
+    // (a hidden surcharge) or more than 100%.
+    private static void ValidateValue(DiscountType discountType, decimal value)
+    {
+        if (value <= 0m)
+        {
+            throw new ArgumentException("The discount value must be greater than zero.");
+        }
+
+        if (discountType == DiscountType.Percentage && value > 100m)
+        {
+            throw new ArgumentException("A percentage discount cannot exceed 100.");
+        }
+    }
 
     private static void ValidateTargets(IReadOnlyList<PromotionTargetInput> targets)
     {

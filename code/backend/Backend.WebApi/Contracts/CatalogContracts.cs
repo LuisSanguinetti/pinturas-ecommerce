@@ -55,7 +55,8 @@ public record VariantRequest(
     [Required] string Sku,
     [Required] string Color,
     [Range(0, double.MaxValue)] decimal SizeLiters,
-    decimal? PriceOverride,
+    // Optional; when set it IS the selling price, so it can never be zero or negative.
+    [Range(0.01, double.MaxValue)] decimal? PriceOverride,
     [Range(0, int.MaxValue)] int InitialStock = 0);
 
 public record VariantResponse(
